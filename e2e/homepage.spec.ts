@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('has title', async ({ page }) => {
-  await expect(page).toHaveTitle(/Valhalla FOSSGIS/);
+  await expect(page).toHaveTitle(/Maps/);
 });
 
 test('should retain profile when switching between tabs', async ({ page }) => {

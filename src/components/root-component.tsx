@@ -29,7 +29,7 @@ const TanStackRouterDevtoolsPanel = import.meta.env.DEV
 export const RootComponent = () => {
   useEffect(() => {
     toast.success(
-      'Welcome to Valhalla! Global Routing Service - funded by FOSSGIS e.V.',
+      'Welcome to Valhalla — self-hosted routing over OpenStreetMap data.',
       { position: 'bottom-center', duration: 5000, closeButton: true }
     );
   }, []);

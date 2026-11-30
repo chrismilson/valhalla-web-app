@@ -1,0 +1,165 @@
+import type { GeocodeResult } from '@/components/types';
+
+// Photon geocoder (https://photon.komoot.io), served at /photon on the same
+// origin by the maps composition. Replaces the previous Nominatim backend:
+// same role (forward + reverse geocoding for waypoint entry), different API —
+// GeoJSON FeatureCollections instead of Nominatim's flat JSON objects. The
+// functions below return nominatim-shaped results so parseGeocodeResponse and
+// its call sites are unchanged.
+const PHOTON_URL = import.meta.env.VITE_PHOTON_URL || '/photon';
+
+interface PhotonProperties {
+  name?: string;
+  housenumber?: string;
+  street?: string;
+  city?: string;
+  town?: string;
+  village?: string;
+  district?: string;
+  county?: string;
+  state?: string;
+  country?: string;
+  postcode?: string;
+  osm_type?: string;
+  osm_id?: number;
+}
+
+interface PhotonFeature {
+  geometry: {
+    coordinates: [number, number]; // [lon, lat]
+  };
+  properties: PhotonProperties;
+}
+
+interface PhotonResponse {
+  features: PhotonFeature[];
+}
+
+// The 'error' field mirrors Nominatim's miss response; parseGeocodeResponse
+// treats it as "no result" and falls back to the raw coordinates.
+const noResult = (): GeocodeResult => ({
+  error: 'unable to geocode',
+  osm_type: '',
+  osm_id: 0,
+  lat: '0',
+  lon: '0',
+  display_name: '',
+});
+
+const osmType = (letter?: string): string => {
+  switch (letter) {
+    case 'N':
+      return 'node';
+    case 'W':
+      return 'way';
+    case 'R':
+      return 'relation';
+    default:
+      return '';
+  }
+};
+
+const displayName = (p: PhotonProperties): string => {
+  const street = [p.housenumber, p.street].filter(Boolean).join(' ');
+  const parts = [
+    p.name || street,
+    p.city || p.town || p.village,
+    p.state,
+    p.country,
+  ].filter(Boolean) as string[];
+  return parts.join(', ');
+};
+
+const toGeocodeResult = (feature: PhotonFeature): GeocodeResult => {
+  const [lon, lat] = feature.geometry.coordinates;
+  return {
+    display_name: displayName(feature.properties),
+    osm_type: osmType(feature.properties.osm_type),
+    osm_id: feature.properties.osm_id ?? 0,
+    lat: String(lat),
+    lon: String(lon),
+  };
+};
+
+export const forward_geocode = async (userInput: string) => {
+  const params = new URLSearchParams({
+    q: userInput,
+    limit: '5',
+    lang: 'en',
+  });
+  const response = await fetch(`${PHOTON_URL}/api?${params}`);
+
+  if (!response.ok) {
+    throw new Error(`Could not fetch resource`);
+  }
+
+  const data: PhotonResponse = await response.json();
+  const results = data.features.map(toGeocodeResult);
+  return { data: results.length > 0 ? results : [noResult()] };
+};
+
+export const reverse_geocode = async (lon: number, lat: number) => {
+  const params = new URLSearchParams({
+    lon: lon.toString(),
+    lat: lat.toString(),
+  });
+  const response = await fetch(`${PHOTON_URL}/reverse?${params}`);
+
+  if (!response.ok) {
+    throw new Error(`Could not fetch resource`);
+  }
+
+  const data: PhotonResponse = await response.json();
+  const results = data.features.map(toGeocodeResult);
+  return { data: results.length > 0 ? results : [noResult()] };
+};
+
+export const parseGeocodeResponse = (
+  results: GeocodeResult | GeocodeResult[],
+  lngLat?: [number, number]
+) => {
+  if (!Array.isArray(results)) {
+    results = [results];
+  }
+
+  const processedResults = [];
+  for (const [index, result] of results.entries()) {
+    if (
+      'error' in result &&
+      // @ts-expect-error we know error exists in this case
+      result.error.toLowerCase() === 'unable to geocode'
+    ) {
+      processedResults.push({
+        title: lngLat?.toString() || '',
+        description: '',
+        selected: true,
+        addresslnglat: '',
+        sourcelnglat: lngLat,
+        displaylnglat: lngLat,
+        key: index,
+        addressindex: index,
+      });
+    } else {
+      processedResults.push({
+        title:
+          result.display_name.length > 0
+            ? result.display_name
+            : lngLat?.toString() || '',
+        description: `https://www.openstreetmap.org/${result.osm_type}/${result.osm_id}`,
+        selected: false,
+        addresslnglat: [parseFloat(result.lon), parseFloat(result.lat)],
+        sourcelnglat:
+          lngLat === undefined
+            ? [parseFloat(result.lon), parseFloat(result.lat)]
+            : lngLat,
+        displaylnglat:
+          lngLat !== undefined
+            ? lngLat
+            : [parseFloat(result.lon), parseFloat(result.lat)],
+        key: index,
+        addressindex: index,
+      });
+    }
+  }
+  return processedResults;
+};

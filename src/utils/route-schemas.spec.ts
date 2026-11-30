@@ -93,7 +93,7 @@ describe('route-schemas', () => {
           interval: 15,
           generalize: 200,
           denoise: 0.5,
-          style: 'carto',
+          style: 'pmtiles',
         };
 
         const result = searchParamsSchema.parse(params);

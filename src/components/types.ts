@@ -197,33 +197,17 @@ export interface Center {
   addressindex: number;
 }
 
-export interface NominationResponse {
-  place_id: number;
-  licence: string;
+// Nominatim-shaped result produced by the photon adapter
+// (src/utils/photon.ts); parseGeocodeResponse consumes these fields. The
+// 'error' field is only present on the "no result" sentinel, mirroring
+// Nominatim's miss response.
+export interface GeocodeResult {
+  display_name: string;
   osm_type: string;
   osm_id: number;
   lat: string;
   lon: string;
-  class: string;
-  type: string;
-  place_rank: number;
-  importance: number;
-  addresstype: string;
-  name: string;
-  display_name: string;
-  address: Address;
-  boundingbox: string[];
-}
-
-export interface Address {
-  suburb: string;
-  town: string;
-  state: string;
-  'ISO3166-2-lvl4'?: string;
-  region: string;
-  postcode: string;
-  country: string;
-  country_code: string;
+  error?: string;
 }
 
 export interface ValhallaWarning {

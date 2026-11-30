@@ -217,9 +217,8 @@ describe('convertDDToDMS', () => {
 
 describe('mapStyleSchema', () => {
   it('should validate built-in style ids', () => {
-    expect(mapStyleSchema.safeParse('shortbread').success).toBe(true);
-    expect(mapStyleSchema.safeParse('carto').success).toBe(true);
-    expect(mapStyleSchema.safeParse('alidade-smooth').success).toBe(true);
+    expect(mapStyleSchema.safeParse('pmtiles').success).toBe(true);
+    expect(mapStyleSchema.safeParse('custom').success).toBe(true);
   });
 
   it('should validate custom style', () => {
@@ -236,24 +235,12 @@ describe('mapStyleSchema', () => {
 });
 
 describe('getMapStyleUrl', () => {
-  it('should return correct URL for shortbread style', () => {
-    expect(getMapStyleUrl('shortbread')).toBe(
-      '/styles/versatiles-colorful.json'
-    );
+  it('should return correct URL for pmtiles style', () => {
+    expect(getMapStyleUrl('pmtiles')).toBe('/styles/pmtiles.json');
   });
 
-  it('should return correct URL for carto style', () => {
-    expect(getMapStyleUrl('carto')).toBe('/styles/carto.json');
-  });
-
-  it('should return correct URL for alidade-smooth style', () => {
-    expect(getMapStyleUrl('alidade-smooth')).toBe(
-      'https://tiles.stadiamaps.com/styles/alidade_smooth.json'
-    );
-  });
-
-  it('should return default style URL for custom style', () => {
-    expect(getMapStyleUrl('custom')).toBe('/styles/versatiles-colorful.json');
+  it('should return default URL for custom style', () => {
+    expect(getMapStyleUrl('custom')).toBe('/styles/pmtiles.json');
   });
 });
 
@@ -263,9 +250,7 @@ describe('getInitialMapStyle', () => {
   });
 
   it('should return urlValue if it is a valid built-in style', () => {
-    expect(getInitialMapStyle('shortbread')).toBe('shortbread');
-    expect(getInitialMapStyle('carto')).toBe('carto');
-    expect(getInitialMapStyle('alidade-smooth')).toBe('alidade-smooth');
+    expect(getInitialMapStyle('pmtiles')).toBe('pmtiles');
   });
 
   it('should return custom if urlValue is custom and custom style exists in localStorage', () => {
@@ -274,12 +259,12 @@ describe('getInitialMapStyle', () => {
   });
 
   it('should return default if urlValue is custom but no custom style in localStorage', () => {
-    expect(getInitialMapStyle('custom')).toBe('shortbread');
+    expect(getInitialMapStyle('custom')).toBe('pmtiles');
   });
 
   it('should fallback to localStorage if urlValue is undefined', () => {
-    localStorage.setItem(MAP_STYLE_STORAGE_KEY, 'carto');
-    expect(getInitialMapStyle()).toBe('carto');
+    localStorage.setItem(MAP_STYLE_STORAGE_KEY, 'pmtiles');
+    expect(getInitialMapStyle()).toBe('pmtiles');
   });
 
   it('should return custom from localStorage if custom style exists', () => {
@@ -290,21 +275,21 @@ describe('getInitialMapStyle', () => {
 
   it('should return default if localStorage has custom but no custom style data', () => {
     localStorage.setItem(MAP_STYLE_STORAGE_KEY, 'custom');
-    expect(getInitialMapStyle()).toBe('shortbread');
+    expect(getInitialMapStyle()).toBe('pmtiles');
   });
 
   it('should return default if localStorage has invalid value', () => {
     localStorage.setItem(MAP_STYLE_STORAGE_KEY, 'invalid-style');
-    expect(getInitialMapStyle()).toBe('shortbread');
+    expect(getInitialMapStyle()).toBe('pmtiles');
   });
 
   it('should return default if no urlValue and no localStorage', () => {
-    expect(getInitialMapStyle()).toBe('shortbread');
+    expect(getInitialMapStyle()).toBe('pmtiles');
   });
 
   it('should return default for invalid urlValue', () => {
-    expect(getInitialMapStyle('invalid')).toBe('shortbread');
-    expect(getInitialMapStyle('')).toBe('shortbread');
+    expect(getInitialMapStyle('invalid')).toBe('pmtiles');
+    expect(getInitialMapStyle('')).toBe('pmtiles');
   });
 });
 

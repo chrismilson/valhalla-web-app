@@ -13,7 +13,7 @@ import {
   showValhallaWarnings,
   getValhallaHeaders,
 } from '@/utils/valhalla';
-import { forward_geocode, parseGeocodeResponse } from '@/utils/nominatim';
+import { forward_geocode, parseGeocodeResponse } from '@/utils/photon';
 import { filterProfileSettings } from '@/utils/filter-profile-settings';
 import { getDirectionsLanguage } from '@/utils/directions-language';
 import { useCommonStore } from '@/stores/common-store';

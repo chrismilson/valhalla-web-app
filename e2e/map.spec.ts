@@ -18,7 +18,7 @@ interface RouteApiRequest {
 
 function validateRouteApiRequest(request: RouteApiRequest): void {
   expect(request.method).toBe('GET');
-  expect(request.url).toMatch(/https:\/\/valhalla1\.openstreetmap\.de\/route/);
+  expect(request.url).toMatch(/\/valhalla\/route/);
 }
 
 test.describe('Map interactions with right context menu', () => {

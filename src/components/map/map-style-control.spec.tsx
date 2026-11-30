@@ -81,7 +81,7 @@ vi.mock('./utils', async (importOriginal) => {
   const original = await importOriginal<typeof utils>();
   return {
     ...original,
-    getInitialMapStyle: vi.fn(() => 'shortbread'),
+    getInitialMapStyle: vi.fn(() => 'pmtiles'),
   };
 });
 
@@ -100,7 +100,7 @@ describe('MapStyleControl', () => {
     );
 
     vi.clearAllMocks();
-    (utils.getInitialMapStyle as Mock).mockReturnValue('shortbread');
+    (utils.getInitialMapStyle as Mock).mockReturnValue('pmtiles');
   });
 
   afterEach(() => {
@@ -167,9 +167,7 @@ describe('MapStyleControl', () => {
     await user.click(screen.getByRole('button', { name: 'Map Styles' }));
 
     await waitFor(() => {
-      expect(screen.getByText('Shortbread')).toBeInTheDocument();
-      expect(screen.getByText('Carto')).toBeInTheDocument();
-      expect(screen.getByText('Alidade Smooth')).toBeInTheDocument();
+      expect(screen.getByText('Protomaps')).toBeInTheDocument();
     });
   });
 
@@ -206,15 +204,15 @@ describe('MapStyleControl', () => {
     await user.click(screen.getByRole('button', { name: 'Map Styles' }));
 
     await waitFor(() => {
-      expect(screen.getByText('Carto')).toBeInTheDocument();
+      expect(screen.getByText('Protomaps')).toBeInTheDocument();
     });
 
-    const cartoMap = screen.getByTestId('map-carto-map');
-    const cartoOption = cartoMap.closest('.cursor-pointer');
-    await user.click(cartoOption!);
+    const pmtilesMap = screen.getByTestId('map-pmtiles-map');
+    const pmtilesOption = pmtilesMap.closest('.cursor-pointer');
+    await user.click(pmtilesOption!);
 
     await waitFor(() => {
-      expect(onStyleChange).toHaveBeenCalledWith('carto');
+      expect(onStyleChange).toHaveBeenCalledWith('pmtiles');
     });
   });
 
@@ -232,15 +230,15 @@ describe('MapStyleControl', () => {
     await user.click(screen.getByRole('button', { name: 'Map Styles' }));
 
     await waitFor(() => {
-      expect(screen.getByText('Alidade Smooth')).toBeInTheDocument();
+      expect(screen.getByText('Protomaps')).toBeInTheDocument();
     });
 
-    const alidadeMap = screen.getByTestId('map-alidade-smooth-map');
-    const alidadeOption = alidadeMap.closest('.cursor-pointer');
-    await user.click(alidadeOption!);
+    const pmtilesMap = screen.getByTestId('map-pmtiles-map');
+    const pmtilesOption = pmtilesMap.closest('.cursor-pointer');
+    await user.click(pmtilesOption!);
 
     await waitFor(() => {
-      expect(localStorageMock[MAP_STYLE_STORAGE_KEY]).toBe('alidade-smooth');
+      expect(localStorageMock[MAP_STYLE_STORAGE_KEY]).toBe('pmtiles');
     });
   });
 
@@ -400,7 +398,7 @@ describe('MapStyleControl', () => {
 
   it('should highlight the selected style option', async () => {
     const user = userEvent.setup();
-    (utils.getInitialMapStyle as Mock).mockReturnValue('carto');
+    (utils.getInitialMapStyle as Mock).mockReturnValue('pmtiles');
 
     render(
       <MapStyleControl
@@ -413,19 +411,15 @@ describe('MapStyleControl', () => {
     await user.click(screen.getByRole('button', { name: 'Map Styles' }));
 
     await waitFor(() => {
-      const cartoLabel = screen.getByText('Carto');
-      expect(cartoLabel).toHaveClass('font-bold');
-      expect(cartoLabel).toHaveClass('text-primary');
-
-      const shortbreadLabel = screen.getByText('Shortbread');
-      expect(shortbreadLabel).toHaveClass('font-normal');
-      expect(shortbreadLabel).toHaveClass('text-muted-foreground');
+      const pmtilesLabel = screen.getByText('Protomaps');
+      expect(pmtilesLabel).toHaveClass('font-bold');
+      expect(pmtilesLabel).toHaveClass('text-primary');
     });
   });
 
   it('should use getInitialMapStyle for initial selected style', async () => {
     const user = userEvent.setup();
-    (utils.getInitialMapStyle as Mock).mockReturnValue('alidade-smooth');
+    (utils.getInitialMapStyle as Mock).mockReturnValue('pmtiles');
 
     render(
       <MapStyleControl
@@ -438,8 +432,8 @@ describe('MapStyleControl', () => {
     await user.click(screen.getByRole('button', { name: 'Map Styles' }));
 
     await waitFor(() => {
-      const alidadeLabel = screen.getByText('Alidade Smooth');
-      expect(alidadeLabel).toHaveClass('font-bold');
+      const pmtilesLabel = screen.getByText('Protomaps');
+      expect(pmtilesLabel).toHaveClass('font-bold');
     });
   });
 
@@ -455,7 +449,7 @@ describe('MapStyleControl', () => {
     );
 
     await waitFor(() => {
-      expect(onStyleChange).toHaveBeenCalledWith('shortbread');
+      expect(onStyleChange).toHaveBeenCalledWith('pmtiles');
     });
   });
 
@@ -469,7 +463,7 @@ describe('MapStyleControl', () => {
     );
 
     await waitFor(() => {
-      expect(localStorageMock[MAP_STYLE_STORAGE_KEY]).toBe('shortbread');
+      expect(localStorageMock[MAP_STYLE_STORAGE_KEY]).toBe('pmtiles');
     });
   });
 
@@ -523,9 +517,7 @@ describe('MapStyleControl', () => {
     await user.click(screen.getByRole('button', { name: 'Map Styles' }));
 
     await waitFor(() => {
-      expect(screen.getByTestId('map-shortbread-map')).toBeInTheDocument();
-      expect(screen.getByTestId('map-carto-map')).toBeInTheDocument();
-      expect(screen.getByTestId('map-alidade-smooth-map')).toBeInTheDocument();
+      expect(screen.getByTestId('map-pmtiles-map')).toBeInTheDocument();
     });
   });
 
@@ -586,13 +578,13 @@ describe('MapStyleControl', () => {
       expect(localStorageMock[MAP_STYLE_STORAGE_KEY]).toBe('custom');
     });
 
-    const shortbreadMap = screen.getByTestId('map-shortbread-map');
-    const shortbreadOption = shortbreadMap.closest('.cursor-pointer');
-    await user.click(shortbreadOption!);
+    const pmtilesMap = screen.getByTestId('map-pmtiles-map');
+    const pmtilesOption = pmtilesMap.closest('.cursor-pointer');
+    await user.click(pmtilesOption!);
 
     await waitFor(() => {
-      expect(onStyleChange).toHaveBeenCalledWith('shortbread');
-      expect(localStorageMock[MAP_STYLE_STORAGE_KEY]).toBe('shortbread');
+      expect(onStyleChange).toHaveBeenCalledWith('pmtiles');
+      expect(localStorageMock[MAP_STYLE_STORAGE_KEY]).toBe('pmtiles');
     });
   });
 
@@ -610,22 +602,24 @@ describe('MapStyleControl', () => {
     await user.click(screen.getByRole('button', { name: 'Map Styles' }));
 
     await waitFor(() => {
-      const shortbreadMap = screen.getByTestId('map-shortbread-map');
-      const shortbreadOption = shortbreadMap.closest('.cursor-pointer');
-      expect(shortbreadOption).toHaveClass('border-primary');
-
-      const cartoMap = screen.getByTestId('map-carto-map');
-      const cartoOption = cartoMap.closest('.cursor-pointer');
-      expect(cartoOption).toHaveClass('border-transparent');
+      const pmtilesMap = screen.getByTestId('map-pmtiles-map');
+      const pmtilesOption = pmtilesMap.closest('.cursor-pointer');
+      expect(pmtilesOption).toHaveClass('border-primary');
     });
   });
 
   it('should update border class when selection changes', async () => {
     const user = userEvent.setup();
+    const customStyleData = {
+      version: 8 as const,
+      name: 'My Custom Style',
+      sources: {},
+      layers: [],
+    };
 
     render(
       <MapStyleControl
-        customStyleData={null}
+        customStyleData={customStyleData}
         onStyleChange={vi.fn()}
         onCustomStyleLoaded={vi.fn()}
       />
@@ -634,21 +628,21 @@ describe('MapStyleControl', () => {
     await user.click(screen.getByRole('button', { name: 'Map Styles' }));
 
     await waitFor(() => {
-      const shortbreadMap = screen.getByTestId('map-shortbread-map');
-      const shortbreadOption = shortbreadMap.closest('.cursor-pointer');
-      expect(shortbreadOption).toHaveClass('border-primary');
+      const pmtilesMap = screen.getByTestId('map-pmtiles-map');
+      const pmtilesOption = pmtilesMap.closest('.cursor-pointer');
+      expect(pmtilesOption).toHaveClass('border-primary');
     });
 
-    const cartoMap = screen.getByTestId('map-carto-map');
-    const cartoOption = cartoMap.closest('.cursor-pointer');
-    await user.click(cartoOption!);
+    const customMap = screen.getByTestId('map-custom-map');
+    const customOption = customMap.closest('.cursor-pointer');
+    await user.click(customOption!);
 
     await waitFor(() => {
-      expect(cartoOption).toHaveClass('border-primary');
+      expect(customOption).toHaveClass('border-primary');
 
-      const shortbreadMap = screen.getByTestId('map-shortbread-map');
-      const shortbreadOption = shortbreadMap.closest('.cursor-pointer');
-      expect(shortbreadOption).toHaveClass('border-transparent');
+      const pmtilesMap = screen.getByTestId('map-pmtiles-map');
+      const pmtilesOption = pmtilesMap.closest('.cursor-pointer');
+      expect(pmtilesOption).toHaveClass('border-transparent');
     });
   });
 });

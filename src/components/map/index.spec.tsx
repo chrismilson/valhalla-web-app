@@ -279,7 +279,7 @@ vi.mock('./parts/tiles-info-popup', () => ({
 }));
 
 vi.mock('./utils', () => ({
-  getInitialMapStyle: vi.fn(() => 'shortbread'),
+  getInitialMapStyle: vi.fn(() => 'pmtiles'),
   getCustomStyle: vi.fn(() => null),
   getMapStyleUrl: vi.fn((style: string) => `https://example.com/${style}.json`),
   getInitialMapPosition: vi.fn(() => ({

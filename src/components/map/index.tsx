@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import maplibregl from 'maplibre-gl';
+import { Protocol } from 'pmtiles';
 import type { MapGeoJSONFeature } from 'maplibre-gl';
 import { useParams, useSearch, useNavigate } from '@tanstack/react-router';
 import {
@@ -11,7 +13,6 @@ import {
   type GeolocateErrorEvent,
 } from 'react-map-gl/maplibre';
 import type { MaplibreTerradrawControl } from '@watergis/maplibre-gl-terradraw';
-import type maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 import { throttle } from 'throttle-debounce';
@@ -57,6 +58,14 @@ import {
   VALHALLA_ACCESS_RESTRICTIONS_TIMED_LAYER_ID,
 } from '@/components/tiles/valhalla-layers';
 import { MarkerIcon, type MarkerColor } from './parts/marker-icon';
+
+// PMTiles protocol: the basemap source is a single pmtiles archive fetched by
+// HTTP range requests (see public/styles/pmtiles.json). Must run before the
+// first Map is created — module scope guarantees that.
+const pmtilesProtocol = new Protocol();
+maplibregl.addProtocol('pmtiles', (params, abortController) =>
+  pmtilesProtocol.tile(params, abortController)
+);
 import { maxBounds } from './constants';
 import { formatMapHash, getInitialMapPosition, LAST_CENTER_KEY } from './utils';
 import { useCommonStore } from '@/stores/common-store';
@@ -156,7 +165,7 @@ export const MapComponent = () => {
 
   const resolvedMapStyle = useMemo(() => {
     if (currentMapStyle === 'custom') {
-      return customStyleData ?? getMapStyleUrl('shortbread');
+      return customStyleData ?? getMapStyleUrl(DEFAULT_MAP_STYLE_ID);
     }
     return getMapStyleUrl(currentMapStyle);
   }, [

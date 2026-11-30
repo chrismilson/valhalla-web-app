@@ -40,27 +40,48 @@ export const mockStatusResponse = {
 };
 
 export const mockNominatimResponse = {
-  place_id: 123456,
-  licence: 'Data © OpenStreetMap contributors, ODbL 1.0.',
-  osm_type: 'way',
-  osm_id: 12345,
-  lat: BERLIN_COORDINATES.lat.toString(),
-  lon: BERLIN_COORDINATES.lon.toString(),
-  display_name: 'Unter den Linden, Mitte, Berlin, Germany',
-  address: {
-    road: 'Unter den Linden',
-    suburb: 'Mitte',
-    city: 'Berlin',
-    country: 'Germany',
-    country_code: 'de',
-  },
+  type: 'FeatureCollection',
+  features: [
+    {
+      type: 'Feature',
+      geometry: {
+        type: 'Point',
+        coordinates: [BERLIN_COORDINATES.lon, BERLIN_COORDINATES.lat],
+      },
+      properties: {
+        osm_type: 'W',
+        osm_id: 12345,
+        osm_key: 'highway',
+        osm_value: 'primary',
+        type: 'street',
+        name: 'Unter den Linden',
+        city: 'Berlin',
+        state: 'Berlin',
+        country: 'Germany',
+      },
+    },
+  ],
 };
 
 export const simpleMockNominatimResponse = {
-  place_id: 123456,
-  lat: BERLIN_COORDINATES.lat.toString(),
-  lon: BERLIN_COORDINATES.lon.toString(),
-  display_name: 'Brandenburg Gate, Berlin, Germany',
+  type: 'FeatureCollection',
+  features: [
+    {
+      type: 'Feature',
+      geometry: {
+        type: 'Point',
+        coordinates: [BERLIN_COORDINATES.lon, BERLIN_COORDINATES.lat],
+      },
+      properties: {
+        osm_type: 'R',
+        osm_id: 67890,
+        type: 'attraction',
+        name: 'Brandenburg Gate',
+        city: 'Berlin',
+        country: 'Germany',
+      },
+    },
+  ],
 };
 
 export const mockRouteResponse = {
@@ -600,29 +621,29 @@ export const mockLocateResponse = [
   },
 ];
 
-export const mockSearchResponse = [
-  {
-    place_id: 123456,
-    licence: 'Data © OpenStreetMap contributors, ODbL 1.0.',
-    osm_type: 'way',
-    osm_id: 12345,
-    lat: BERLIN_COORDINATES.lat.toString(),
-    lon: BERLIN_COORDINATES.lon.toString(),
-    class: 'highway',
-    type: 'primary',
-    place_rank: 26,
-    importance: 0.5148900273965856,
-    addresstype: 'road',
-    name: 'Unter den Linden',
-    display_name: 'Unter den Linden, Mitte, Berlin, Germany',
-    boundingbox: [
-      BERLIN_COORDINATES.bounds.minLat,
-      BERLIN_COORDINATES.bounds.maxLat,
-      BERLIN_COORDINATES.bounds.minLon,
-      BERLIN_COORDINATES.bounds.maxLon,
-    ],
-  },
-];
+export const mockSearchResponse = {
+  type: 'FeatureCollection',
+  features: [
+    {
+      type: 'Feature',
+      geometry: {
+        type: 'Point',
+        coordinates: [BERLIN_COORDINATES.lon, BERLIN_COORDINATES.lat],
+      },
+      properties: {
+        osm_type: 'W',
+        osm_id: 12345,
+        osm_key: 'highway',
+        osm_value: 'primary',
+        type: 'street',
+        name: 'Unter den Linden',
+        city: 'Berlin',
+        state: 'Berlin',
+        country: 'Germany',
+      },
+    },
+  ],
+};
 
 /**
  * The directions panel auto-opens on desktop viewports. Close it so tests
@@ -642,24 +663,21 @@ export async function setupStatusMock(
 ) {
   const apiRequests: ApiRequest[] = [];
 
-  await page.route(
-    '**/valhalla1.openstreetmap.de/status**',
-    async (route: Route) => {
-      const request = route.request();
-      const url = request.url();
+  await page.route('**/valhalla/status**', async (route: Route) => {
+    const request = route.request();
+    const url = request.url();
 
-      apiRequests.push({
-        url,
-        method: request.method(),
-      });
+    apiRequests.push({
+      url,
+      method: request.method(),
+    });
 
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(response),
-      });
-    }
-  );
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(response),
+    });
+  });
 
   return apiRequests;
 }
@@ -670,30 +688,27 @@ export async function setupNominatimMock(
 ) {
   const apiRequests: ApiRequest[] = [];
 
-  await page.route(
-    '**/nominatim.openstreetmap.org/reverse**',
-    async (route: Route) => {
-      const request = route.request();
-      const url = request.url();
-      const urlObj = new URL(url);
+  await page.route('**/photon/reverse**', async (route: Route) => {
+    const request = route.request();
+    const url = request.url();
+    const urlObj = new URL(url);
 
-      apiRequests.push({
-        url,
-        method: request.method(),
-        params: {
-          lon: urlObj.searchParams.get('lon'),
-          lat: urlObj.searchParams.get('lat'),
-          format: urlObj.searchParams.get('format'),
-        },
-      });
+    apiRequests.push({
+      url,
+      method: request.method(),
+      params: {
+        lon: urlObj.searchParams.get('lon'),
+        lat: urlObj.searchParams.get('lat'),
+        format: urlObj.searchParams.get('format'),
+      },
+    });
 
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(response),
-      });
-    }
-  );
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(response),
+    });
+  });
 
   return apiRequests;
 }
@@ -701,24 +716,21 @@ export async function setupNominatimMock(
 export async function setupRouteMock(page: Page, response = mockRouteResponse) {
   const apiRequests: ApiRequest[] = [];
 
-  await page.route(
-    '**/valhalla1.openstreetmap.de/route**',
-    async (route: Route) => {
-      const request = route.request();
-      const url = request.url();
+  await page.route('**/valhalla/route**', async (route: Route) => {
+    const request = route.request();
+    const url = request.url();
 
-      apiRequests.push({
-        url,
-        method: request.method(),
-      });
+    apiRequests.push({
+      url,
+      method: request.method(),
+    });
 
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(response),
-      });
-    }
-  );
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(response),
+    });
+  });
 
   return apiRequests;
 }
@@ -729,24 +741,21 @@ export async function setupHeightMock(
 ) {
   const apiRequests: ApiRequest[] = [];
 
-  await page.route(
-    '**/valhalla1.openstreetmap.de/height**',
-    async (route: Route) => {
-      const request = route.request();
-      const url = request.url();
+  await page.route('**/valhalla/height**', async (route: Route) => {
+    const request = route.request();
+    const url = request.url();
 
-      apiRequests.push({
-        url,
-        method: request.method(),
-      });
+    apiRequests.push({
+      url,
+      method: request.method(),
+    });
 
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(response),
-      });
-    }
-  );
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(response),
+    });
+  });
 
   return apiRequests;
 }
@@ -757,26 +766,23 @@ export async function setupLocateMock(
 ) {
   const apiRequests: ApiRequest[] = [];
 
-  await page.route(
-    '**/valhalla1.openstreetmap.de/locate',
-    async (route: Route) => {
-      const request = route.request();
-      const url = request.url();
-      const body = await request.postData();
+  await page.route('**/valhalla/locate', async (route: Route) => {
+    const request = route.request();
+    const url = request.url();
+    const body = await request.postData();
 
-      apiRequests.push({
-        url,
-        method: request.method(),
-        body: JSON.parse(body || '{}'),
-      });
+    apiRequests.push({
+      url,
+      method: request.method(),
+      body: JSON.parse(body || '{}'),
+    });
 
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(response),
-      });
-    }
-  );
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(response),
+    });
+  });
 
   return apiRequests;
 }
@@ -787,24 +793,21 @@ export async function setupSearchMock(
 ) {
   const apiRequests: ApiRequest[] = [];
 
-  await page.route(
-    '**/nominatim.openstreetmap.org/search**',
-    async (route: Route) => {
-      const request = route.request();
-      const url = request.url();
+  await page.route('**/photon/api**', async (route: Route) => {
+    const request = route.request();
+    const url = request.url();
 
-      apiRequests.push({
-        url,
-        method: request.method(),
-      });
+    apiRequests.push({
+      url,
+      method: request.method(),
+    });
 
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(response),
-      });
-    }
-  );
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(response),
+    });
+  });
 
   return apiRequests;
 }

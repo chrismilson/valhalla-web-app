@@ -21,17 +21,15 @@ export const CUSTOM_STYLE_STORAGE_KEY = 'customMapStyle';
 
 const assetPath = (path: string) => `${import.meta.env.BASE_URL}${path}`;
 
+// The only bundled style: protomaps schema, rendered client-side from the
+// maps composition's PMTiles archive (see public/styles/pmtiles.json —
+// source + glyphs + sprites all live on maps.shlappas.com). No external
+// tile/style services.
 export const MAP_STYLES = [
   {
-    id: 'shortbread',
-    label: 'Shortbread',
-    style: assetPath('styles/versatiles-colorful.json'),
-  },
-  { id: 'carto', label: 'Carto', style: assetPath('styles/carto.json') },
-  {
-    id: 'alidade-smooth',
-    label: 'Alidade Smooth',
-    style: 'https://tiles.stadiamaps.com/styles/alidade_smooth.json',
+    id: 'pmtiles',
+    label: 'Protomaps',
+    style: assetPath('styles/pmtiles.json'),
   },
 ] as const;
 
