@@ -81,12 +81,22 @@ const toGeocodeResult = (feature: PhotonFeature): GeocodeResult => {
   };
 };
 
-export const forward_geocode = async (userInput: string) => {
+export const forward_geocode = async (
+  userInput: string,
+  bias?: { lat: number; lon: number; zoom?: number }
+) => {
   const params = new URLSearchParams({
     q: userInput,
     limit: '5',
     lang: 'en',
   });
+  if (bias) {
+    params.set('lat', bias.lat.toString());
+    params.set('lon', bias.lon.toString());
+    if (bias.zoom !== undefined) {
+      params.set('zoom', bias.zoom.toString());
+    }
+  }
   const response = await fetch(`${PHOTON_URL}/api?${params}`);
 
   if (!response.ok) {

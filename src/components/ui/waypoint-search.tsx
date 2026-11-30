@@ -63,7 +63,16 @@ export const WaypointSearch = ({
       const trimmedValue = internalValue.trim();
 
       if (use_geocoding) {
-        const response = await forward_geocode(trimmedValue);
+        // Bias results toward what the user is currently looking at; the map
+        // may not exist yet, in which case the search runs unbiased.
+        const bias = mainMap
+          ? {
+              lat: mainMap.getCenter().lat,
+              lon: mainMap.getCenter().lng,
+              zoom: mainMap.getZoom(),
+            }
+          : undefined;
+        const response = await forward_geocode(trimmedValue, bias);
         return { type: 'forward' as const, data: response.data };
       }
 
