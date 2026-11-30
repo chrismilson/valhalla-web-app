@@ -1,7 +1,14 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { forward_geocode, reverse_geocode } from './photon';
 
-const feature = (over: Partial<{ name: string; osm_type: string }> = {}) => ({
+const feature = (
+  over: Partial<{
+    name: string;
+    osm_type: string;
+    housenumber: string;
+    street: string;
+  }> = {}
+) => ({
   type: 'Feature',
   geometry: { type: 'Point', coordinates: [13.393707, 52.51831] },
   properties: {
@@ -68,7 +75,7 @@ describe('forward_geocode', () => {
     );
 
     const { data } = await forward_geocode('12 main st');
-    expect(data[0].display_name).toBe('12 Main St, Berlin, Berlin, Germany');
+    expect(data[0]!.display_name).toBe('12 Main St, Berlin, Berlin, Germany');
   });
 
   it('returns the no-result sentinel when photon returns no features', async () => {
@@ -83,7 +90,7 @@ describe('forward_geocode', () => {
 
     const { data } = await forward_geocode('nowhere');
     expect(data).toHaveLength(1);
-    expect(data[0].error).toBe('unable to geocode');
+    expect(data[0]!.error).toBe('unable to geocode');
   });
 
   it('throws when the response is not ok', async () => {
@@ -114,10 +121,10 @@ describe('reverse_geocode', () => {
     expect(fetch).toHaveBeenCalledWith(
       '/photon/reverse?lon=13.393707&lat=52.51831'
     );
-    expect(data[0].display_name).toBe(
+    expect(data[0]!.display_name).toBe(
       'Unter den Linden, Berlin, Berlin, Germany'
     );
-    expect(data[0].osm_type).toBe('way');
+    expect(data[0]!.osm_type).toBe('way');
   });
 
   it('returns the no-result sentinel when photon returns no features', async () => {
@@ -131,6 +138,6 @@ describe('reverse_geocode', () => {
     );
 
     const { data } = await reverse_geocode(0, 0);
-    expect(data[0].error).toBe('unable to geocode');
+    expect(data[0]!.error).toBe('unable to geocode');
   });
 });
