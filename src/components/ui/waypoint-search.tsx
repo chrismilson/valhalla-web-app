@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { isValidCoordinates } from '@/utils/geom';
 import { forward_geocode, parseGeocodeResponse } from '@/utils/photon';
@@ -53,6 +53,9 @@ export const WaypointSearch = ({
 
   const [open, setOpen] = useState(false);
   const [internalValue, setInternalValue] = useState('');
+  // Last trimmed input a geocode query was fired for, to avoid duplicate
+  // requests for an identical input.
+  const lastQueriedValueRef = useRef<string | null>(null);
 
   const {
     mutate: geocodeMutate,
@@ -121,10 +124,33 @@ export const WaypointSearch = ({
     },
   });
 
+  const runGeocodeQuery = useCallback(
+    (value: string) => {
+      const trimmedValue = value.trim();
+      if (trimmedValue.length === 0) return;
+      if (trimmedValue === lastQueriedValueRef.current) return;
+      lastQueriedValueRef.current = trimmedValue;
+      geocodeMutate();
+    },
+    [geocodeMutate]
+  );
+
   const fetchGeocodeResults = useCallback(() => {
-    if (internalValue.trim().length === 0) return;
-    geocodeMutate();
-  }, [internalValue, geocodeMutate]);
+    runGeocodeQuery(internalValue);
+  }, [internalValue, runGeocodeQuery]);
+
+  // Live search: fire the geocode query ~275ms after the last keystroke.
+  // The effect re-runs (and thus drops any pending timer) whenever the input
+  // value changes, the popover closes, or the component unmounts.
+  useEffect(() => {
+    const trimmedValue = internalValue.trim();
+    if (!open || !use_geocoding || trimmedValue.length === 0) return;
+
+    const timer = setTimeout(() => {
+      runGeocodeQuery(trimmedValue);
+    }, 275);
+    return () => clearTimeout(timer);
+  }, [open, use_geocoding, internalValue, runGeocodeQuery]);
 
   const handleResultSelect = useCallback(
     (result: ActiveWaypoint) => {
@@ -163,7 +189,7 @@ export const WaypointSearch = ({
         <PopoverContent className="w-(--radix-popover-trigger-width) p-0">
           <Command shouldFilter={false} value={internalValue}>
             <CommandInput
-              placeholder="Hit enter for search"
+              placeholder="Search for a place..."
               onValueChange={(value) => {
                 setInternalValue(value);
               }}

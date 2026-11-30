@@ -1,10 +1,18 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { WaypointSearch } from './waypoint-search';
 
-const mockOnResultSelect = vi.fn();
-const mockFlyTo = vi.fn();
+const mocks = vi.hoisted(() => ({
+  onResultSelect: vi.fn(),
+  onGeocodeResults: vi.fn(),
+  mutate: vi.fn(),
+  flyTo: vi.fn(),
+  settings: { use_geocoding: false },
+}));
+
+const mockOnResultSelect = mocks.onResultSelect;
+const mockFlyTo = mocks.flyTo;
 
 vi.mock('react-map-gl/maplibre', () => ({
   useMap: vi.fn(() => ({
@@ -18,17 +26,15 @@ vi.mock('@/stores/common-store', () => ({
   useCommonStore: vi.fn((selector) =>
     selector({
       settings: {
-        use_geocoding: false,
+        use_geocoding: mocks.settings.use_geocoding,
       },
     })
   ),
 }));
 
 vi.mock('@tanstack/react-query', () => ({
-  useMutation: vi.fn(({ onSuccess }) => ({
-    mutate: vi.fn(() => {
-      onSuccess({ type: 'coordinates', lngLat: [13.4, 52.5] });
-    }),
+  useMutation: vi.fn(() => ({
+    mutate: mocks.mutate,
     isPending: false,
     isSuccess: true,
   })),
@@ -60,6 +66,11 @@ const mockGeocodeResults = [
 describe('WaypointSearch', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.settings.use_geocoding = false;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('should render without crashing', () => {
@@ -151,7 +162,7 @@ describe('WaypointSearch', () => {
     await user.click(screen.getByRole('combobox'));
 
     expect(
-      screen.getByPlaceholderText('Hit enter for search')
+      screen.getByPlaceholderText('Search for a place...')
     ).toBeInTheDocument();
   });
 
@@ -232,14 +243,14 @@ describe('WaypointSearch', () => {
 
     await user.click(screen.getByRole('combobox'));
     expect(
-      screen.getByPlaceholderText('Hit enter for search')
+      screen.getByPlaceholderText('Search for a place...')
     ).toBeInTheDocument();
 
     await user.click(screen.getByText('Berlin, Germany'));
 
     await waitFor(() => {
       expect(
-        screen.queryByPlaceholderText('Hit enter for search')
+        screen.queryByPlaceholderText('Search for a place...')
       ).not.toBeInTheDocument();
     });
   });
@@ -268,5 +279,157 @@ describe('WaypointSearch', () => {
 
     const container = screen.getByRole('combobox').parentElement;
     expect(container).toHaveClass('custom-class');
+  });
+
+  describe('live search', () => {
+    const PLACEHOLDER = 'Search for a place...';
+
+    const renderSearch = (
+      props?: Partial<Parameters<typeof WaypointSearch>[0]>
+    ) =>
+      render(
+        <WaypointSearch
+          userInput=""
+          geocodeResults={[]}
+          onResultSelect={mockOnResultSelect}
+          onGeocodeResults={mocks.onGeocodeResults}
+          {...props}
+        />
+      );
+
+    const openPopover = () => {
+      fireEvent.click(screen.getByRole('combobox'));
+    };
+
+    const typeText = (text: string) => {
+      const input = screen.getByPlaceholderText(
+        PLACEHOLDER
+      ) as HTMLInputElement;
+      for (const char of text) {
+        fireEvent.change(input, { target: { value: input.value + char } });
+      }
+    };
+
+    const pressEnter = () => {
+      fireEvent.keyDown(screen.getByPlaceholderText(PLACEHOLDER), {
+        key: 'Enter',
+      });
+    };
+
+    const pressEscape = () => {
+      fireEvent.keyDown(screen.getByPlaceholderText(PLACEHOLDER), {
+        key: 'Escape',
+      });
+    };
+
+    it('fires a single debounced query after the user stops typing', () => {
+      mocks.settings.use_geocoding = true;
+      vi.useFakeTimers();
+      renderSearch();
+      openPopover();
+
+      typeText('berlin');
+      expect(mocks.mutate).not.toHaveBeenCalled();
+
+      // Not yet debounced...
+      vi.advanceTimersByTime(200);
+      expect(mocks.mutate).not.toHaveBeenCalled();
+
+      // ...but fired once after the debounce window.
+      vi.advanceTimersByTime(100);
+      expect(mocks.mutate).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not refire the query for repeated keystrokes in the same window', () => {
+      mocks.settings.use_geocoding = true;
+      vi.useFakeTimers();
+      renderSearch();
+      openPopover();
+
+      typeText('berlin');
+      vi.advanceTimersByTime(300);
+
+      expect(mocks.mutate).toHaveBeenCalledTimes(1);
+    });
+
+    it('fires the query immediately on Enter, bypassing a pending debounce', () => {
+      mocks.settings.use_geocoding = true;
+      vi.useFakeTimers();
+      renderSearch();
+      openPopover();
+
+      typeText('berlin');
+      pressEnter();
+
+      expect(mocks.mutate).toHaveBeenCalledTimes(1);
+
+      // The pending debounce must not fire a second query afterwards.
+      vi.advanceTimersByTime(400);
+      expect(mocks.mutate).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not fire a query while typing when use_geocoding is off', () => {
+      vi.useFakeTimers();
+      renderSearch();
+      openPopover();
+
+      typeText('52.5 13.4');
+      vi.advanceTimersByTime(400);
+
+      expect(mocks.mutate).not.toHaveBeenCalled();
+
+      // Coordinate parsing still works via Enter.
+      pressEnter();
+      expect(mocks.mutate).toHaveBeenCalledTimes(1);
+    });
+
+    it('cancels the pending debounce when the popover closes', () => {
+      mocks.settings.use_geocoding = true;
+      vi.useFakeTimers();
+      renderSearch();
+      openPopover();
+
+      typeText('berlin');
+      pressEscape();
+      vi.advanceTimersByTime(400);
+
+      expect(mocks.mutate).not.toHaveBeenCalled();
+    });
+
+    it('cancels the pending debounce on unmount', () => {
+      mocks.settings.use_geocoding = true;
+      vi.useFakeTimers();
+      const { unmount } = renderSearch();
+      openPopover();
+
+      typeText('berlin');
+      unmount();
+      vi.advanceTimersByTime(400);
+
+      expect(mocks.mutate).not.toHaveBeenCalled();
+    });
+
+    it('does not refetch for an identical input on Enter', () => {
+      mocks.settings.use_geocoding = true;
+      vi.useFakeTimers();
+      renderSearch();
+      openPopover();
+
+      typeText('berlin');
+      vi.advanceTimersByTime(300);
+      pressEnter();
+
+      expect(mocks.mutate).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the popover open while typing', () => {
+      mocks.settings.use_geocoding = true;
+      renderSearch();
+      openPopover();
+
+      typeText('berlin');
+
+      expect(screen.getByPlaceholderText(PLACEHOLDER)).toBeInTheDocument();
+    });
   });
 });
