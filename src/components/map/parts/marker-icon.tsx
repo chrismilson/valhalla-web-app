@@ -12,22 +12,37 @@ const markerIconVariants = cva('relative cursor-pointer w-[35px] h-[45px]', {
       red: '[&_path]:fill-[#dc3545]',
       grey: '[&_path]:fill-[#6c757d]',
     },
+    // 'candidate' renders geocode results that are not (yet) selected:
+    // smaller and semi-transparent so they read as provisional.
+    variant: {
+      solid: '',
+      candidate: 'scale-75 origin-bottom opacity-60',
+    },
   },
   defaultVariants: {
     color: 'green',
+    variant: 'solid',
   },
 });
 
 interface MarkerIconProps extends VariantProps<typeof markerIconVariants> {
   number?: string;
   className?: string;
+  onClick?: (event: React.MouseEvent<HTMLDivElement>) => void;
 }
 
-export function MarkerIcon({ color, number, className }: MarkerIconProps) {
+export function MarkerIcon({
+  color,
+  variant,
+  number,
+  className,
+  onClick,
+}: MarkerIconProps) {
   return (
     <div
-      className={cn(markerIconVariants({ color, className }))}
-      aria-label={`Map marker ${number}`}
+      className={cn(markerIconVariants({ color, variant, className }))}
+      aria-label={number ? `Map marker ${number}` : 'Map marker'}
+      onClick={onClick}
     >
       <svg
         width="35"
