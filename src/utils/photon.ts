@@ -94,7 +94,10 @@ export const forward_geocode = async (
     params.set('lat', bias.lat.toString());
     params.set('lon', bias.lon.toString());
     if (bias.zoom !== undefined) {
-      params.set('zoom', bias.zoom.toString());
+      // photon's zoom param is parsed as an integer server-side — a
+      // fractional map zoom (maplibre keeps the fractional part) is
+      // rejected with a 400 TYPE_CONVERSION_FAILED, so round it.
+      params.set('zoom', Math.round(bias.zoom).toString());
     }
   }
   const response = await fetch(`${PHOTON_URL}/api?${params}`);

@@ -162,6 +162,27 @@ describe('forward_geocode', () => {
       '/photon/api?q=unter+den+linden&limit=5&lang=en&lat=52.52&lon=13.405&zoom=14'
     );
   });
+
+  it('rounds a fractional zoom to an integer', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: () =>
+          Promise.resolve({ type: 'FeatureCollection', features: [feature()] }),
+      })
+    );
+
+    await forward_geocode('unter den linden', {
+      lat: 52.52,
+      lon: 13.405,
+      zoom: 15.54,
+    });
+
+    expect(fetch).toHaveBeenCalledWith(
+      '/photon/api?q=unter+den+linden&limit=5&lang=en&lat=52.52&lon=13.405&zoom=16'
+    );
+  });
 });
 
 describe('reverse_geocode', () => {
