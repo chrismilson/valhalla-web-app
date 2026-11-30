@@ -28,6 +28,12 @@ describe('MarkerIcon', () => {
     expect(screen.getByLabelText('Map marker 1')).toBeInTheDocument();
   });
 
+  it('should render generic aria-label when no number is provided', () => {
+    render(<MarkerIcon />);
+
+    expect(screen.getByLabelText('Map marker')).toBeInTheDocument();
+  });
+
   it('should display number when provided', () => {
     render(<MarkerIcon number="5" />);
 
@@ -90,6 +96,25 @@ describe('MarkerIcon', () => {
 
     const wrapper = container.firstChild;
     expect(wrapper).toHaveClass('custom-class');
+  });
+
+  describe('variant', () => {
+    it('should apply no extra classes for the solid variant by default', () => {
+      const { container } = render(<MarkerIcon />);
+
+      const wrapper = container.firstChild;
+      expect(wrapper).not.toHaveClass('opacity-60');
+      expect(wrapper).not.toHaveClass('scale-75');
+    });
+
+    it('should render candidate markers smaller and semi-transparent', () => {
+      const { container } = render(<MarkerIcon variant="candidate" />);
+
+      const wrapper = container.firstChild;
+      expect(wrapper).toHaveClass('opacity-60');
+      expect(wrapper).toHaveClass('scale-75');
+      expect(wrapper).toHaveClass('origin-bottom');
+    });
   });
 
   it('should have base classes for sizing', () => {

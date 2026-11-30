@@ -133,16 +133,28 @@ vi.mock('@tanstack/react-router', () => ({
   useNavigate: vi.fn(() => vi.fn()),
 }));
 
+const mockCommonState = vi.hoisted(() => ({
+  coordinates: [] as number[][],
+  directionsPanelOpen: true,
+  settingsPanelOpen: false,
+}));
+
 vi.mock('@/stores/common-store', () => ({
-  useCommonStore: vi.fn((selector) => {
-    const state = {
-      coordinates: [],
-      directionsPanelOpen: true,
-      settingsPanelOpen: false,
-      updateSettings: vi.fn(),
-    };
-    return selector(state);
-  }),
+  useCommonStore: Object.assign(
+    vi.fn((selector) => {
+      const state = {
+        ...mockCommonState,
+        updateSettings: vi.fn(),
+      };
+      return selector(state);
+    }),
+    {
+      getState: () => ({
+        ...mockCommonState,
+        updateSettings: vi.fn(),
+      }),
+    }
+  ),
 }));
 
 const mockUseDirectionsStore = vi.fn();
@@ -160,18 +172,21 @@ const createMockDirectionsState = (overrides = {}) => ({
   ...overrides,
 });
 
-vi.mock('@/stores/isochrones-store', () => ({
-  useIsochronesStore: vi.fn((selector) => {
-    const state = {
-      geocodeResults: [],
-    };
-    return selector(state);
-  }),
+const mockIsochronesState = vi.hoisted(() => ({
+  geocodeResults: [] as unknown[],
+  updateTextInput: vi.fn(),
 }));
+
+vi.mock('@/stores/isochrones-store', () => ({
+  useIsochronesStore: vi.fn((selector) => selector(mockIsochronesState)),
+}));
+
+const mockDirectionsRefetch = vi.hoisted(() => vi.fn());
+const mockIsochronesRefetch = vi.hoisted(() => vi.fn());
 
 vi.mock('@/hooks/use-directions-queries', () => ({
   useDirectionsQuery: vi.fn(() => ({
-    refetch: vi.fn(),
+    refetch: mockDirectionsRefetch,
   })),
   useSetWaypointFromCoords: vi.fn(() => ({
     setWaypointFromCoords: vi.fn().mockResolvedValue([]),
@@ -180,7 +195,7 @@ vi.mock('@/hooks/use-directions-queries', () => ({
 
 vi.mock('@/hooks/use-isochrones-queries', () => ({
   useIsochronesQuery: vi.fn(() => ({
-    refetch: vi.fn(),
+    refetch: mockIsochronesRefetch,
   })),
   useReverseGeocodeIsochrones: vi.fn(() => ({
     reverseGeocode: vi.fn().mockResolvedValue([]),
@@ -312,6 +327,8 @@ describe('MapComponent', () => {
     mockUseDirectionsStore.mockImplementation((selector) =>
       selector(createMockDirectionsState())
     );
+    mockCommonState.coordinates = [];
+    mockIsochronesState.geocodeResults = [];
   });
 
   afterEach(() => {
@@ -832,6 +849,184 @@ describe('MapComponent', () => {
       expect(screen.getByTestId('map-info-popup')).toBeInTheDocument();
 
       vi.useRealTimers();
+    });
+  });
+
+  describe('geocode candidate markers', () => {
+    const geocodeResult = (overrides: Record<string, unknown> = {}) => ({
+      title: 'Result',
+      displaylnglat: [13.4, 52.5] as [number, number],
+      key: 0,
+      addressindex: 0,
+      ...overrides,
+    });
+
+    const waypointsWithResults = [
+      {
+        id: '0',
+        userInput: 'test',
+        geocodeResults: [
+          geocodeResult({ title: 'Selected', selected: true }),
+          geocodeResult({
+            title: 'Candidate A',
+            addressindex: 1,
+            displaylnglat: [13.3, 52.4],
+          }),
+          geocodeResult({
+            title: 'Candidate B',
+            addressindex: 2,
+            displaylnglat: [13.5, 52.6],
+          }),
+        ],
+      },
+      { id: '1', userInput: '', geocodeResults: [] },
+    ];
+
+    it('should render unselected geocode results as candidate markers on the directions tab', () => {
+      mockUseDirectionsStore.mockImplementation((selector) =>
+        selector(createMockDirectionsState({ waypoints: waypointsWithResults }))
+      );
+
+      render(<MapComponent />);
+
+      const markers = screen.getAllByTestId('marker');
+      expect(markers).toHaveLength(3);
+      expect(markers[0]).toHaveAttribute('data-lng', '13.4');
+      expect(markers[1]).toHaveAttribute('data-lng', '13.3');
+      expect(markers[2]).toHaveAttribute('data-lng', '13.5');
+    });
+
+    it('should not render candidate markers when the directions tab is not active', () => {
+      mockUseDirectionsStore.mockImplementation((selector) =>
+        selector(createMockDirectionsState({ waypoints: waypointsWithResults }))
+      );
+
+      try {
+        mockUseParams.mockReturnValue({ activeTab: 'tiles' });
+        render(<MapComponent />);
+
+        const markers = screen.getAllByTestId('marker');
+        expect(markers).toHaveLength(1);
+        expect(markers[0]).toHaveAttribute('data-lng', '13.4');
+      } finally {
+        mockUseParams.mockReturnValue({ activeTab: 'directions' });
+      }
+    });
+
+    it('should render unselected geocode results as candidate markers on the isochrones tab', () => {
+      mockIsochronesState.geocodeResults = [
+        geocodeResult({ title: 'Selected iso', selected: true }),
+        geocodeResult({
+          title: 'Iso candidate',
+          addressindex: 1,
+          displaylnglat: [13.6, 52.7],
+        }),
+      ];
+
+      try {
+        mockUseParams.mockReturnValue({ activeTab: 'isochrones' });
+        render(<MapComponent />);
+
+        const markers = screen.getAllByTestId('marker');
+        expect(markers).toHaveLength(2);
+        expect(markers[0]).toHaveAttribute('data-lng', '13.4');
+        expect(markers[1]).toHaveAttribute('data-lng', '13.6');
+      } finally {
+        mockUseParams.mockReturnValue({ activeTab: 'directions' });
+      }
+    });
+
+    it('should exclude candidate markers from fitBounds', () => {
+      mockCommonState.coordinates = [[52.5, 13.4]];
+      mockUseDirectionsStore.mockImplementation((selector) =>
+        selector(
+          createMockDirectionsState({
+            waypoints: [
+              {
+                id: '0',
+                userInput: '',
+                geocodeResults: [
+                  geocodeResult({ title: 'Selected', selected: true }),
+                  geocodeResult({
+                    title: 'Far away candidate',
+                    addressindex: 1,
+                    displaylnglat: [5, 5],
+                  }),
+                ],
+              },
+              { id: '1', userInput: '', geocodeResults: [] },
+            ],
+          })
+        )
+      );
+
+      render(<MapComponent />);
+
+      expect(mockMapRef.fitBounds).toHaveBeenCalled();
+      const bounds = mockMapRef.fitBounds.mock.calls[0]?.[0] as number[][];
+      expect(bounds[0]?.[0]).toBe(13.4);
+      expect(bounds[0]?.[1]).toBe(52.5);
+    });
+
+    it('should select a directions candidate when its marker is clicked', async () => {
+      const mockUpdateTextInput = vi.fn();
+      mockUseDirectionsStore.mockImplementation((selector) =>
+        selector(
+          createMockDirectionsState({
+            waypoints: [
+              {
+                id: '0',
+                userInput: '',
+                geocodeResults: [
+                  geocodeResult({
+                    title: 'Candidate',
+                    addressindex: 2,
+                    displaylnglat: [13.3, 52.4],
+                  }),
+                ],
+              },
+              { id: '1', userInput: '', geocodeResults: [] },
+            ],
+            updateTextInput: mockUpdateTextInput,
+          })
+        )
+      );
+
+      render(<MapComponent />);
+
+      await userEvent.setup().click(screen.getByLabelText('Map marker'));
+
+      expect(mockUpdateTextInput).toHaveBeenCalledWith({
+        inputValue: 'Candidate',
+        index: 0,
+        addressindex: 2,
+      });
+      expect(mockDirectionsRefetch).toHaveBeenCalled();
+    });
+
+    it('should select an isochrones candidate when its marker is clicked', async () => {
+      mockIsochronesState.geocodeResults = [
+        geocodeResult({
+          title: 'Iso candidate',
+          addressindex: 1,
+          displaylnglat: [13.3, 52.4],
+        }),
+      ];
+
+      try {
+        mockUseParams.mockReturnValue({ activeTab: 'isochrones' });
+        render(<MapComponent />);
+
+        await userEvent.setup().click(screen.getByLabelText('Map marker'));
+
+        expect(mockIsochronesState.updateTextInput).toHaveBeenCalledWith({
+          userInput: 'Iso candidate',
+          addressIndex: 1,
+        });
+        expect(mockIsochronesRefetch).toHaveBeenCalled();
+      } finally {
+        mockUseParams.mockReturnValue({ activeTab: 'directions' });
+      }
     });
   });
 

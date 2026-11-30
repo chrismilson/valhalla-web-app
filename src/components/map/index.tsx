@@ -85,12 +85,14 @@ interface MarkerData {
   id: string;
   lng: number;
   lat: number;
-  type: 'waypoint' | 'isocenter';
+  type: 'waypoint' | 'isocenter' | 'candidate';
   index?: number;
   title?: string;
   color?: MarkerColor;
   shape?: string;
   number?: string;
+  /** Index of the geocode result within its waypoint's result list. */
+  addressindex?: number;
 }
 
 export const MapComponent = () => {
@@ -396,6 +398,12 @@ export const MapComponent = () => {
 
   // Update markers when waypoints or isochrone centers change
   const geocodeResults = useIsochronesStore((state) => state.geocodeResults);
+  const updateDirectionsInput = useDirectionsStore(
+    (state) => state.updateTextInput
+  );
+  const updateIsochroneInput = useIsochronesStore(
+    (state) => state.updateTextInput
+  );
   const markers = useMemo(() => {
     const newMarkers: MarkerData[] = [];
 
@@ -441,8 +449,74 @@ export const MapComponent = () => {
       }
     });
 
+    // Unselected geocode results of the active tab: transient candidate
+    // markers, so every possibility stays visible until one is picked.
+    // Never draggable, and excluded from fitBounds (see the effect below).
+    if (activeTab === 'directions') {
+      waypoints.forEach((waypoint, index) => {
+        waypoint.geocodeResults.forEach((address) => {
+          if (!address.selected) {
+            newMarkers.push({
+              id: `candidate-waypoint-${index}-${address.addressindex}`,
+              lng: address.displaylnglat[0],
+              lat: address.displaylnglat[1],
+              type: 'candidate',
+              index: index,
+              addressindex: address.addressindex,
+              title: address.title,
+              color: 'blue',
+            });
+          }
+        });
+      });
+    } else if (activeTab === 'isochrones') {
+      geocodeResults.forEach((address) => {
+        if (!address.selected) {
+          newMarkers.push({
+            id: `candidate-iso-center-${address.addressindex}`,
+            lng: address.displaylnglat[0],
+            lat: address.displaylnglat[1],
+            type: 'candidate',
+            addressindex: address.addressindex,
+            title: address.title,
+            color: 'blue',
+          });
+        }
+      });
+    }
+
     return newMarkers;
-  }, [waypoints, geocodeResults]);
+  }, [waypoints, geocodeResults, activeTab]);
+
+  // Clicking a candidate marker selects that geocode result, mirroring what
+  // picking the same entry in the search dropdown does.
+  const handleCandidateSelect = useCallback(
+    (candidate: MarkerData) => {
+      if (candidate.type !== 'candidate') return;
+
+      if (activeTab === 'directions') {
+        updateDirectionsInput({
+          inputValue: candidate.title ?? '',
+          index: candidate.index ?? 0,
+          addressindex: candidate.addressindex ?? 0,
+        });
+        refetchDirections();
+      } else if (activeTab === 'isochrones') {
+        updateIsochroneInput({
+          userInput: candidate.title ?? '',
+          addressIndex: candidate.addressindex,
+        });
+        refetchIsochrones();
+      }
+    },
+    [
+      activeTab,
+      updateDirectionsInput,
+      updateIsochroneInput,
+      refetchDirections,
+      refetchIsochrones,
+    ]
+  );
 
   //Stores the route content
   const lastZoomedCoordKeyRef = useRef<string | null>(null);
@@ -899,7 +973,7 @@ export const MapComponent = () => {
             key={marker.id}
             longitude={marker.lng}
             latitude={marker.lat}
-            draggable={true}
+            draggable={marker.type !== 'candidate'}
             onDragStart={() => {
               isDraggingMarkerRef.current = true;
               setRouteHoverPopup(null);
@@ -916,7 +990,16 @@ export const MapComponent = () => {
               }
             }}
           >
-            <MarkerIcon color={marker.color!} number={marker.number} />
+            <MarkerIcon
+              color={marker.color!}
+              number={marker.number}
+              variant={marker.type === 'candidate' ? 'candidate' : undefined}
+              onClick={
+                marker.type === 'candidate'
+                  ? () => handleCandidateSelect(marker)
+                  : undefined
+              }
+            />
           </Marker>
         ))}
 
