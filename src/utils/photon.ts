@@ -12,6 +12,7 @@ interface PhotonProperties {
   name?: string;
   housenumber?: string;
   street?: string;
+  osm_key?: string;
   city?: string;
   town?: string;
   village?: string;
@@ -133,6 +134,106 @@ export const reverse_geocode = async (lon: number, lat: number) => {
   const data: PhotonResponse = await response.json();
   const results = data.features.map(toGeocodeResult);
   return { data: results.length > 0 ? results : [noResult()] };
+};
+
+// ---- reverse-geocoded place label (map click popup) ----
+
+export interface PlaceLabel {
+  /** Primary label, e.g. "Sydney Parliament House Post Office" */
+  name: string;
+  /** Locating context, e.g. "Macquarie Street, Sydney, NSW, Australia" */
+  context: string;
+}
+
+const POI_OSM_KEYS = new Set([
+  'amenity',
+  'shop',
+  'tourism',
+  'leisure',
+  'craft',
+  'office',
+  'healthcare',
+]);
+
+type FeatureKind = 'poi' | 'street' | 'place' | 'other';
+
+const featureKind = (feature: PhotonFeature): FeatureKind => {
+  const key = feature.properties.osm_key;
+  if (key && POI_OSM_KEYS.has(key)) return 'poi';
+  if (key === 'highway') return 'street';
+  if (key === 'place') return 'place';
+  return 'other';
+};
+
+const featureName = (feature: PhotonFeature): string => {
+  const properties = feature.properties;
+  return (
+    properties.name ||
+    [properties.housenumber, properties.street].filter(Boolean).join(' ')
+  );
+};
+
+// Reverse geocode a clicked point into a human-readable place label.
+// Photon sorts /reverse results nearest-first regardless of zoom, so the
+// zoom-dependent choice (POI up close, street/suburb further out) is made
+// here from the full result list. Returns null when nothing usable was
+// found inside the search radius.
+export const reverse_geocode_place = async (
+  lon: number,
+  lat: number,
+  zoom: number
+): Promise<PlaceLabel | null> => {
+  // Search radius tracks the map zoom: ~50 m at z17 and up, doubling per
+  // zoom level out, capped at 10 km so sparse clicks can still find
+  // something.
+  const radius = Math.min(10, Math.max(0.05, 0.05 * 2 ** (17 - zoom)));
+  const params = new URLSearchParams({
+    lon: lon.toString(),
+    lat: lat.toString(),
+    radius: radius.toString(),
+    limit: '15',
+    lang: 'en',
+  });
+  const response = await fetch(`${PHOTON_URL}/reverse?${params}`);
+
+  if (!response.ok) {
+    throw new Error(`Could not fetch resource`);
+  }
+
+  const data: PhotonResponse = await response.json();
+  // Unnamed features (address points without names, unnamed paths) are not
+  // useful as labels.
+  const namedFeatures = data.features.filter(
+    (feature) => featureName(feature).length > 0
+  );
+  if (namedFeatures.length === 0) return null;
+
+  const firstOfKind = (kind: FeatureKind) =>
+    namedFeatures.find((feature) => featureKind(feature) === kind);
+
+  // Zoomed in, the nearest feature is what the user pointed at. Further
+  // out, a shop a few hundred metres away reads worse than the street or
+  // suburb it sits on.
+  const feature =
+    zoom >= 16
+      ? namedFeatures[0]
+      : zoom >= 14
+        ? (firstOfKind('street') ?? firstOfKind('place') ?? namedFeatures[0])
+        : (firstOfKind('place') ?? firstOfKind('street') ?? namedFeatures[0]);
+
+  if (!feature) return null;
+
+  const properties = feature.properties;
+  const context = [
+    properties.street,
+    properties.city || properties.town || properties.village,
+    properties.state,
+    properties.country,
+  ]
+    .filter(Boolean)
+    .join(', ');
+
+  return { name: featureName(feature), context };
 };
 
 export const parseGeocodeResponse = (

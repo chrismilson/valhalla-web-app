@@ -1,12 +1,26 @@
 import { Button } from '@/components/ui/button';
+import { CopyButton } from '@/components/ui/copy-button';
 import { CoordinateRow } from '@/components/ui/coordinate-row';
-import { X, Locate, Globe, Compass, MapPin, ArrowUpDown } from 'lucide-react';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  X,
+  Locate,
+  Globe,
+  Compass,
+  MapPin,
+  ArrowUpDown,
+  Loader2,
+} from 'lucide-react';
 import { convertDDToDMS } from '../utils';
+import type { PlaceLabel } from '@/utils/photon';
 
 interface MapInfoPopupProps {
   popupLngLat: { lng: number; lat: number };
   elevation: string;
   isHeightLoading: boolean;
+  /** Reverse geocoded place label, or null when nothing was found */
+  place: PlaceLabel | null;
+  isPlaceLoading: boolean;
   onClose: () => void;
 }
 
@@ -14,6 +28,8 @@ export function MapInfoPopup({
   popupLngLat,
   elevation,
   isHeightLoading,
+  place,
+  isPlaceLoading,
   onClose,
 }: MapInfoPopupProps) {
   const lngLatStr = `${popupLngLat.lng.toFixed(6)}, ${popupLngLat.lat.toFixed(6)}`;
@@ -27,6 +43,9 @@ export function MapInfoPopup({
     null,
     2
   );
+  const placeCopyText = place?.context
+    ? `${place.name}, ${place.context}`
+    : place?.name;
 
   return (
     <div className="flex flex-col gap-2 px-4 py-6" data-testid="map-info-popup">
@@ -40,45 +59,98 @@ export function MapInfoPopup({
         <X className="size-4" />
       </Button>
 
-      <CoordinateRow
-        label="Longitude, Latitude"
-        value={lngLatStr}
-        copyText={lngLatStr.replace(' ', '')}
-        icon={<Locate className="size-3.5" />}
-        testId="dd"
-      />
+      <Tabs defaultValue="place">
+        <TabsList className="mr-8">
+          <TabsTrigger value="place">Place</TabsTrigger>
+          <TabsTrigger value="coordinates">Coordinates</TabsTrigger>
+        </TabsList>
 
-      <CoordinateRow
-        label="Latitude, Longitude"
-        value={latLngStr}
-        copyText={latLngStr.replace(' ', '')}
-        icon={<Globe className="size-3.5" />}
-        testId="latlng"
-      />
+        <TabsContent value="place" className="min-w-72">
+          {isPlaceLoading ? (
+            <div
+              className="flex items-center gap-2 px-2 py-2 text-sm text-muted-foreground"
+              data-testid="place-loading"
+            >
+              <Loader2 className="size-4 animate-spin" />
+              Looking up place name…
+            </div>
+          ) : place ? (
+            <div
+              className="flex items-start justify-between gap-2 rounded-lg border px-2 py-2"
+              data-testid="place-name"
+            >
+              <div className="flex items-start gap-2">
+                <MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                <div>
+                  <div className="text-sm font-medium leading-tight">
+                    {place.name}
+                  </div>
+                  {place.context && (
+                    <div className="text-xs text-muted-foreground">
+                      {place.context}
+                    </div>
+                  )}
+                </div>
+              </div>
+              <CopyButton
+                variant="ghost"
+                value={placeCopyText ?? ''}
+                data-testid="place-copy-button"
+              />
+            </div>
+          ) : (
+            <div
+              className="flex items-center gap-2 px-2 py-2 text-sm text-muted-foreground"
+              data-testid="place-unavailable"
+            >
+              <MapPin className="size-4" />
+              No place name found — see the Coordinates tab
+            </div>
+          )}
+        </TabsContent>
 
-      <CoordinateRow
-        label="Latitude, Longitude (DMS)"
-        value={dmsStr}
-        copyText={dmsStr}
-        icon={<Compass className="size-3.5" />}
-        testId="dms"
-      />
+        <TabsContent value="coordinates" className="flex flex-col gap-2">
+          <CoordinateRow
+            label="Longitude, Latitude"
+            value={lngLatStr}
+            copyText={lngLatStr.replace(' ', '')}
+            icon={<Locate className="size-3.5" />}
+            testId="dd"
+          />
 
-      <CoordinateRow
-        label="Valhalla location object for API requests"
-        value="Valhalla Location JSON"
-        copyText={valhallaJson}
-        icon={<MapPin className="size-3.5" />}
-        testId="location-json"
-      />
+          <CoordinateRow
+            label="Latitude, Longitude"
+            value={latLngStr}
+            copyText={latLngStr.replace(' ', '')}
+            icon={<Globe className="size-3.5" />}
+            testId="latlng"
+          />
 
-      <CoordinateRow
-        label="Elevation at this point"
-        value={elevation}
-        icon={<ArrowUpDown className="size-3.5" />}
-        isLoading={isHeightLoading}
-        testId="elevation"
-      />
+          <CoordinateRow
+            label="Latitude, Longitude (DMS)"
+            value={dmsStr}
+            copyText={dmsStr}
+            icon={<Compass className="size-3.5" />}
+            testId="dms"
+          />
+
+          <CoordinateRow
+            label="Valhalla location object for API requests"
+            value="Valhalla Location JSON"
+            copyText={valhallaJson}
+            icon={<MapPin className="size-3.5" />}
+            testId="location-json"
+          />
+
+          <CoordinateRow
+            label="Elevation at this point"
+            value={elevation}
+            icon={<ArrowUpDown className="size-3.5" />}
+            isLoading={isHeightLoading}
+            testId="elevation"
+          />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

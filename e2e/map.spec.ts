@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import {
   closeDirectionsPanelIfOpen,
   setupHeightMock,
+  setupNominatimMock,
   setupRouteMock,
   setupSearchMock,
 } from './helpers';
@@ -310,6 +311,7 @@ test.describe('Map interactions with left context menu', () => {
 
   test('should show left-click context menu', async ({ page }) => {
     await setupHeightMock(page);
+    await setupNominatimMock(page);
 
     await page.getByRole('region', { name: 'Map' }).click({
       button: 'left',
@@ -317,6 +319,12 @@ test.describe('Map interactions with left context menu', () => {
 
     // Wait for popup to appear (has 200ms delay)
     await expect(page.getByTestId('map-info-popup')).toBeVisible();
+
+    await expect(page.getByTestId('place-name')).toContainText(
+      'Unter den Linden'
+    );
+
+    await page.getByRole('tab', { name: 'Coordinates' }).click();
 
     await expect(page.getByTestId('dd-button')).toContainText(
       '13.393707, 52.518310'
@@ -343,6 +351,7 @@ test.describe('Map interactions with left context menu', () => {
 
   test('should show height from api response', async ({ page }) => {
     await setupHeightMock(page);
+    await setupNominatimMock(page);
 
     await page.getByRole('region', { name: 'Map' }).click({
       button: 'left',
@@ -350,12 +359,15 @@ test.describe('Map interactions with left context menu', () => {
 
     // Wait for popup to appear (has 200ms delay)
     await expect(page.getByTestId('map-info-popup')).toBeVisible();
+
+    await page.getByRole('tab', { name: 'Coordinates' }).click();
 
     await expect(page.getByTestId('elevation-button')).toContainText('34 m');
   });
 
   test('should copy text to clipboard', async ({ page }) => {
     await setupHeightMock(page);
+    await setupNominatimMock(page);
 
     await page.getByRole('region', { name: 'Map' }).click({
       button: 'left',
@@ -364,6 +376,7 @@ test.describe('Map interactions with left context menu', () => {
     // Wait for popup to appear (has 200ms delay)
     await expect(page.getByTestId('map-info-popup')).toBeVisible();
 
+    await page.getByRole('tab', { name: 'Coordinates' }).click();
     await page.getByTestId('dd-copy-button').click();
 
     const clipboardContent = await page.evaluate(() =>

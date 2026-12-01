@@ -22,6 +22,7 @@ import {
   getValhallaHeaders,
 } from '@/utils/valhalla';
 import { buildHeightgraphData } from '@/utils/heightgraph';
+import { reverse_geocode_place, type PlaceLabel } from '@/utils/photon';
 import HeightGraph from '@/components/heightgraph';
 import { DrawControl } from './draw-control';
 import type { ParsedDirectionsGeometry, Summary } from '@/components/types';
@@ -116,6 +117,8 @@ export const MapComponent = () => {
     lat: number;
   } | null>(null);
   const [elevation, setElevation] = useState('');
+  const [place, setPlace] = useState<PlaceLabel | null>(null);
+  const [isPlaceLoading, setIsPlaceLoading] = useState(false);
   const [heightPayload, setHeightPayload] = useState<{
     range: boolean;
     shape: { lat: number; lon: number }[];
@@ -324,6 +327,22 @@ export const MapComponent = () => {
       setIsHeightLoading(false);
     }
   }, []);
+
+  const getPlace = useCallback(
+    async (lng: number, lat: number, zoom: number) => {
+      setIsPlaceLoading(true);
+      setPlace(null);
+
+      try {
+        setPlace(await reverse_geocode_place(lng, lat, zoom));
+      } catch (error) {
+        console.error(error);
+      } finally {
+        setIsPlaceLoading(false);
+      }
+    },
+    []
+  );
 
   const handleAddWaypoint = useCallback(
     (index: number) => {
@@ -733,6 +752,11 @@ export const MapComponent = () => {
             setPopupLngLat(pendingLngLat);
             setShowInfoPopup(true);
             getHeight(pendingLngLat.lng, pendingLngLat.lat);
+            getPlace(
+              pendingLngLat.lng,
+              pendingLngLat.lat,
+              mapRef.current?.getZoom() ?? 14
+            );
           }
         }
         clickStateRef.current.timer = null;
@@ -741,6 +765,7 @@ export const MapComponent = () => {
     },
     [
       getHeight,
+      getPlace,
       showInfoPopup,
       showContextPopup,
       cancelPendingClick,
@@ -1066,6 +1091,8 @@ export const MapComponent = () => {
               popupLngLat={popupLngLat}
               elevation={elevation}
               isHeightLoading={isHeightLoading}
+              place={place}
+              isPlaceLoading={isPlaceLoading}
               onClose={() => {
                 setShowInfoPopup(false);
               }}
