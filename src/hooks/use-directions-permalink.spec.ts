@@ -16,7 +16,11 @@ vi.mock('@/utils/parse-url-params', () => ({
 
 const mockWaypoints: {
   id: string;
-  geocodeResults: { selected: boolean; sourcelnglat: [number, number] }[];
+  geocodeResults: {
+    selected: boolean;
+    sourcelnglat: [number, number];
+    title?: string;
+  }[];
   userInput: string;
 }[] = [];
 
@@ -167,5 +171,111 @@ describe('useDirectionsPermalink', () => {
       search: (prev: Record<string, unknown>) => Record<string, unknown>;
     };
     expect(navigateCall.search({}).wps).toBe('13.4,52.5,10,48');
+  });
+
+  it('should serialize human-readable titles into the wpn param', () => {
+    mockWaypoints.push(
+      {
+        id: '0',
+        geocodeResults: [
+          {
+            selected: true,
+            sourcelnglat: [13.4, 52.5],
+            title: 'Berlin, Germany',
+          },
+        ],
+        userInput: 'Berlin',
+      },
+      {
+        id: '1',
+        geocodeResults: [
+          {
+            selected: true,
+            sourcelnglat: [10.0, 48.0],
+            // Coordinates-only waypoint (map click): no human name.
+            title: '10.000000, 48.000000',
+          },
+        ],
+        userInput: '10.000000, 48.000000',
+      }
+    );
+
+    renderHook(() => useDirectionsPermalink(true));
+
+    const navigateCall = mockNavigate.mock.calls[0]?.[0] as {
+      search: (prev: Record<string, unknown>) => Record<string, unknown>;
+    };
+    const search = navigateCall.search({});
+    expect(search.wps).toBe('13.4,52.5,10,48');
+    // Names stay aligned with the wps pairs; empty slot for the coord one.
+    expect(search.wpn).toBe('["Berlin, Germany",""]');
+  });
+
+  it('should omit wpn when every waypoint is coordinates-only', () => {
+    mockWaypoints.push({
+      id: '0',
+      geocodeResults: [
+        {
+          selected: true,
+          sourcelnglat: [13.4, 52.5],
+          title: '13.400000, 52.500000',
+        },
+      ],
+      userInput: '13.400000, 52.500000',
+    });
+
+    renderHook(() => useDirectionsPermalink(true));
+
+    const navigateCall = mockNavigate.mock.calls[0]?.[0] as {
+      search: (prev: Record<string, unknown>) => Record<string, unknown>;
+    };
+    expect(navigateCall.search({}).wpn).toBeUndefined();
+  });
+
+  it('should hydrate waypoint titles from the wpn param', async () => {
+    await mockUrlParams({
+      wps: '13.4,52.5,10,48',
+      wpn: '["Berlin, Germany","Munich, Germany"]',
+    });
+
+    renderHook(() => useDirectionsPermalink(true));
+
+    expect(mockSetWaypointFromCoords).toHaveBeenCalledWith(13.4, 52.5, 0, {
+      isPermalink: true,
+      name: 'Berlin, Germany',
+    });
+    expect(mockSetWaypointFromCoords).toHaveBeenCalledWith(10, 48, 1, {
+      isPermalink: true,
+      name: 'Munich, Germany',
+    });
+  });
+
+  it('should fall back to coordinates when wpn is absent or malformed', async () => {
+    await mockUrlParams({ wps: '13.4,52.5,10,48', wpn: 'not json[' });
+
+    renderHook(() => useDirectionsPermalink(true));
+
+    expect(mockSetWaypointFromCoords).toHaveBeenCalledWith(13.4, 52.5, 0, {
+      isPermalink: true,
+      name: undefined,
+    });
+    expect(mockSetWaypointFromCoords).toHaveBeenCalledWith(10, 48, 1, {
+      isPermalink: true,
+      name: undefined,
+    });
+  });
+
+  it('should skip non-string entries in wpn', async () => {
+    await mockUrlParams({
+      wps: '13.4,52.5',
+      wpn: '[null,"Berlin, Germany"]',
+    });
+
+    renderHook(() => useDirectionsPermalink(true));
+
+    expect(mockSetWaypointFromCoords).toHaveBeenCalledWith(13.4, 52.5, 0, {
+      isPermalink: true,
+      name: undefined,
+    });
   });
 });

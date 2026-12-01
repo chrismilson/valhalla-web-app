@@ -138,7 +138,7 @@ export function useSetWaypointFromCoords() {
     lng: number,
     lat: number,
     index: number,
-    options?: { isPermalink?: boolean }
+    options?: { isPermalink?: boolean; name?: string }
   ) => {
     // For permalink loading, add waypoint if needed
     if (options?.isPermalink) {
@@ -154,8 +154,11 @@ export function useSetWaypointFromCoords() {
     updatePlaceholderAddressAtIndex(index, lng, lat);
 
     const lngLat: [number, number] = [lng, lat];
+    // A human-readable name (from the permalink's wpn param) is preferred
+    // over raw coordinates, so shared links show the original place names.
+    const title = options?.name || `${lng.toFixed(6)}, ${lat.toFixed(6)}`;
     const address: ActiveWaypoint = {
-      title: `${lng.toFixed(6)}, ${lat.toFixed(6)}`,
+      title,
       key: 0,
       selected: true,
       addresslnglat: lngLat,
@@ -166,7 +169,7 @@ export function useSetWaypointFromCoords() {
     const addresses = [address];
     receiveGeocodeResults({ addresses, index });
     updateTextInput({
-      inputValue: address.title,
+      inputValue: title,
       index,
       addressindex: 0,
     });

@@ -66,7 +66,13 @@ export function useIsochronesPermalink(enabled: boolean) {
     }
 
     navigate({
-      search: (prev) => ({ ...prev, wps: center || undefined }),
+      search: (prev) => ({
+        ...prev,
+        wps: center || undefined,
+        // Never leave a directions wpn behind next to an isochrone wps —
+        // on reload the names would be applied to the center coords.
+        wpn: undefined,
+      }),
       hash: true,
       replace: true,
     });
