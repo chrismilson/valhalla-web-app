@@ -10,8 +10,10 @@ import {
   MapPin,
   ArrowUpDown,
   Loader2,
+  ExternalLink,
 } from 'lucide-react';
 import { convertDDToDMS } from '../utils';
+import { webSearchUrl } from '@/utils/web-search';
 import type { PlaceLabel } from '@/utils/photon';
 
 interface MapInfoPopupProps {
@@ -46,6 +48,7 @@ export function MapInfoPopup({
   const placeCopyText = place?.context
     ? `${place.name}, ${place.context}`
     : place?.name;
+  const placeSearchHref = place ? webSearchUrl(place.name) : null;
 
   return (
     <div className="flex flex-col gap-2 px-4 py-6" data-testid="map-info-popup">
@@ -83,7 +86,20 @@ export function MapInfoPopup({
                 <MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                 <div>
                   <div className="text-sm font-medium leading-tight">
-                    {place.name}
+                    {placeSearchHref ? (
+                      <a
+                        href={placeSearchHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline-offset-2 hover:underline"
+                        data-testid="place-link"
+                      >
+                        {place.name}
+                        <ExternalLink className="ml-1 inline size-3 align-baseline text-muted-foreground" />
+                      </a>
+                    ) : (
+                      place.name
+                    )}
                   </div>
                   {place.context && (
                     <div className="text-xs text-muted-foreground">

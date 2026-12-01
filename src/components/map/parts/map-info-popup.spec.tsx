@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MapInfoPopup } from './map-info-popup';
@@ -23,6 +23,10 @@ async function openCoordinatesTab(user: ReturnType<typeof userEvent.setup>) {
 describe('MapInfoPopup', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it('should render without crashing', () => {
@@ -51,6 +55,32 @@ describe('MapInfoPopup', () => {
     );
     expect(screen.getByTestId('place-name')).toHaveTextContent(
       'Berlin, Germany'
+    );
+  });
+
+  it('should link the place name to a web search when the search URL is configured', () => {
+    vi.stubEnv(
+      'VITE_WEB_SEARCH_URL',
+      'https://search.shlappas.com/search?q={query}'
+    );
+    render(<MapInfoPopup {...defaultProps} />);
+
+    const link = screen.getByTestId('place-link');
+    expect(link).toHaveAttribute(
+      'href',
+      'https://search.shlappas.com/search?q=Brandenburg%20Gate'
+    );
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it('should render the place name as plain text when no search URL is configured', () => {
+    vi.stubEnv('VITE_WEB_SEARCH_URL', '');
+    render(<MapInfoPopup {...defaultProps} />);
+
+    expect(screen.queryByTestId('place-link')).not.toBeInTheDocument();
+    expect(screen.getByTestId('place-name')).toHaveTextContent(
+      'Brandenburg Gate'
     );
   });
 
