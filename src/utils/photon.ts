@@ -36,7 +36,9 @@ interface PhotonResponse {
 }
 
 // The 'error' field mirrors Nominatim's miss response; parseGeocodeResponse
-// treats it as "no result" and falls back to the raw coordinates.
+// treats it as "no result" and falls back to the raw coordinates. Only
+// reverse_geocode emits this — forward searches that find nothing return an
+// empty list (see the comment there).
 const noResult = (): GeocodeResult => ({
   error: 'unable to geocode',
   osm_type: '',
@@ -108,7 +110,13 @@ export const forward_geocode = async (
 
   const data: PhotonResponse = await response.json();
   const results = data.features.map(toGeocodeResult);
-  return { data: results.length > 0 ? results : [noResult()] };
+  // Empty results stay empty: the noResult() sentinel is only for
+  // reverse_geocode, where parseGeocodeResponse needs it to fall back to
+  // the raw coordinates (and always has a lngLat to attach). Emitting it
+  // for text searches would push a selected:true entry with no
+  // displaylnglat into the stores, which crashes the dropdown and the
+  // map's marker derivation.
+  return { data: results };
 };
 
 export const reverse_geocode = async (lon: number, lat: number) => {

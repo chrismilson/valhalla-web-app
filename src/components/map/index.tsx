@@ -418,7 +418,9 @@ export const MapComponent = () => {
           ? 'red'
           : 'grey';
       waypoint.geocodeResults.forEach((address) => {
-        if (address.selected) {
+        // Skip malformed entries (no coordinates to pin — e.g. a stale
+        // no-result sentinel) rather than crashing the marker derivation.
+        if (address.selected && address.displaylnglat) {
           newMarkers.push({
             id: `waypoint-${index}`,
             lng: address.displaylnglat[0],
@@ -435,7 +437,7 @@ export const MapComponent = () => {
 
     // Add isochrone center marker
     geocodeResults.forEach((address) => {
-      if (address.selected) {
+      if (address.selected && address.displaylnglat) {
         newMarkers.push({
           id: 'iso-center',
           lng: address.displaylnglat[0],
@@ -455,7 +457,7 @@ export const MapComponent = () => {
     if (activeTab === 'directions') {
       waypoints.forEach((waypoint, index) => {
         waypoint.geocodeResults.forEach((address) => {
-          if (!address.selected) {
+          if (!address.selected && address.displaylnglat) {
             newMarkers.push({
               id: `candidate-waypoint-${index}-${address.addressindex}`,
               lng: address.displaylnglat[0],
@@ -471,7 +473,7 @@ export const MapComponent = () => {
       });
     } else if (activeTab === 'isochrones') {
       geocodeResults.forEach((address) => {
-        if (!address.selected) {
+        if (!address.selected && address.displaylnglat) {
           newMarkers.push({
             id: `candidate-iso-center-${address.addressindex}`,
             lng: address.displaylnglat[0],

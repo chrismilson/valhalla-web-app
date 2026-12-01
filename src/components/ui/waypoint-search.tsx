@@ -210,7 +210,7 @@ export const WaypointSearch = ({
                 {geocodeResults.map((result) => (
                   <CommandItem
                     key={result.key}
-                    value={result.displaylnglat.toString()}
+                    value={result.displaylnglat?.toString() ?? ''}
                     onSelect={() => handleResultSelect(result)}
                   >
                     <div data-testid="search-result">

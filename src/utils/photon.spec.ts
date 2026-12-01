@@ -78,7 +78,7 @@ describe('forward_geocode', () => {
     expect(data[0]!.display_name).toBe('12 Main St, Berlin, Berlin, Germany');
   });
 
-  it('returns the no-result sentinel when photon returns no features', async () => {
+  it('returns an empty list when photon returns no features', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue({
@@ -89,8 +89,7 @@ describe('forward_geocode', () => {
     );
 
     const { data } = await forward_geocode('nowhere');
-    expect(data).toHaveLength(1);
-    expect(data[0]!.error).toBe('unable to geocode');
+    expect(data).toHaveLength(0);
   });
 
   it('throws when the response is not ok', async () => {
