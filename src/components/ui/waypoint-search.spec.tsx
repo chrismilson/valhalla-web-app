@@ -528,7 +528,7 @@ describe('WaypointSearch', () => {
           onGeocodeResults={mocks.onGeocodeResults}
         />
       );
-      fireEvent.click(screen.getAllByText('Berlin, Germany')[0]);
+      fireEvent.click(screen.getAllByText('Berlin, Germany')[0]!);
 
       expect(mocks.clearLastQuery).toHaveBeenCalledWith(queryId);
     });

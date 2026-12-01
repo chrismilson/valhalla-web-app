@@ -961,15 +961,15 @@ describe('MapComponent', () => {
       const markers = screen.getAllByTestId('marker');
       // Origin candidates green, via candidates grey, destination red —
       // matching the selected waypoint markers.
-      expect(markers[0].querySelector('[data-candidate]')?.className).toContain(
-        'fill-[#28a745]'
-      );
-      expect(markers[1].querySelector('[data-candidate]')?.className).toContain(
-        'fill-[#6c757d]'
-      );
-      expect(markers[2].querySelector('[data-candidate]')?.className).toContain(
-        'fill-[#dc3545]'
-      );
+      expect(
+        markers[0]!.querySelector('[data-candidate]')?.className
+      ).toContain('fill-[#28a745]');
+      expect(
+        markers[1]!.querySelector('[data-candidate]')?.className
+      ).toContain('fill-[#6c757d]');
+      expect(
+        markers[2]!.querySelector('[data-candidate]')?.className
+      ).toContain('fill-[#dc3545]');
     });
 
     it('should not show the info popup when clicking a candidate marker', async () => {

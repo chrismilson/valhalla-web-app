@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import maplibregl from 'maplibre-gl';
 import { useMap } from 'react-map-gl/maplibre';
 import { Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -34,10 +35,9 @@ export function SearchThisArea() {
       const threshold =
         bounds.getNorthEast().distanceTo(bounds.getSouthWest()) / 10;
       setMovedFar(
-        center.distanceTo({
-          lat: lastQuery.center[1],
-          lng: lastQuery.center[0],
-        }) > threshold
+        center.distanceTo(
+          new maplibregl.LngLat(lastQuery.center[0], lastQuery.center[1])
+        ) > threshold
       );
     };
 

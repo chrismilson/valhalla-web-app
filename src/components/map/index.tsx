@@ -428,6 +428,9 @@ export const MapComponent = () => {
   const clearSearchAreaQuery = useSearchAreaStore(
     (state) => state.clearLastQuery
   );
+  // The search-area button is only ever shown for the current last query,
+  // so taking it down on candidate selection means clearing that query.
+  const lastSearchAreaQuery = useSearchAreaStore((state) => state.lastQuery);
   const markers = useMemo(() => {
     const newMarkers: MarkerData[] = [];
 
@@ -546,7 +549,7 @@ export const MapComponent = () => {
       }
       // The owning search is resolved — take its "search this area" button
       // down (it doesn't know about marker selection).
-      clearSearchAreaQuery();
+      if (lastSearchAreaQuery) clearSearchAreaQuery(lastSearchAreaQuery.id);
     },
     [
       activeTab,
@@ -555,6 +558,7 @@ export const MapComponent = () => {
       refetchDirections,
       refetchIsochrones,
       clearSearchAreaQuery,
+      lastSearchAreaQuery,
     ]
   );
 
