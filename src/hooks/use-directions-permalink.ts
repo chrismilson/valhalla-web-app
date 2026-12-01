@@ -36,10 +36,19 @@ export function useDirectionsPermalink(enabled: boolean) {
 
     // Optional human-readable names, aligned with the wps pairs. A JSON
     // array keeps commas/quotes inside place names unambiguous; links from
-    // before this param (or from other clients) simply have none.
+    // before this param (or from other clients) simply have none. The
+    // router JSON-round-trips string params, so older links may carry the
+    // array double-encoded — unwrap once if needed.
     let names: string[] = [];
     try {
-      const parsed: unknown = JSON.parse(parseUrlParams().wpn ?? '[]');
+      let parsed: unknown = JSON.parse(parseUrlParams().wpn ?? '[]');
+      if (typeof parsed === 'string') {
+        try {
+          parsed = JSON.parse(parsed);
+        } catch {
+          parsed = null;
+        }
+      }
       if (Array.isArray(parsed)) {
         names = parsed.map((n) => (typeof n === 'string' ? n : ''));
       }
@@ -87,9 +96,13 @@ export function useDirectionsPermalink(enabled: boolean) {
       search: (prev) => ({
         ...prev,
         wps: wps.length > 0 ? wps.join(',') : undefined,
+        // Pass the array itself: the router's search serializer
+        // JSON.stringifies objects (and would double-encode a pre-stringified
+        // value), so a raw array lands in the URL single-encoded and comes
+        // back through its parser as an array.
         wpn:
           wps.length > 0 && names.some((name) => name.length > 0)
-            ? JSON.stringify(names)
+            ? names
             : undefined,
       }),
       hash: true,

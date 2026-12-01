@@ -208,7 +208,8 @@ describe('useDirectionsPermalink', () => {
     const search = navigateCall.search({});
     expect(search.wps).toBe('13.4,52.5,10,48');
     // Names stay aligned with the wps pairs; empty slot for the coord one.
-    expect(search.wpn).toBe('["Berlin, Germany",""]');
+    // The router's serializer JSON-encodes the array on write.
+    expect(search.wpn).toEqual(['Berlin, Germany', '']);
   });
 
   it('should omit wpn when every waypoint is coordinates-only', () => {
@@ -276,6 +277,22 @@ describe('useDirectionsPermalink', () => {
     expect(mockSetWaypointFromCoords).toHaveBeenCalledWith(13.4, 52.5, 0, {
       isPermalink: true,
       name: undefined,
+    });
+  });
+
+  it('should unwrap a double-encoded wpn array (older build URLs)', async () => {
+    // Older builds JSON-stringified the array before the router's search
+    // serializer wrapped it again, producing this double-encoded form.
+    await mockUrlParams({
+      wps: '13.4,52.5',
+      wpn: '"[\\"Berlin, Germany\\",\\"Munich, Germany\\"]"',
+    });
+
+    renderHook(() => useDirectionsPermalink(true));
+
+    expect(mockSetWaypointFromCoords).toHaveBeenCalledWith(13.4, 52.5, 0, {
+      isPermalink: true,
+      name: 'Berlin, Germany',
     });
   });
 });
