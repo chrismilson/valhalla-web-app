@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { decode } from './polyline';
+import { decode, encode } from './polyline';
 
 describe('decode', () => {
   it('should decode empty string correctly', () => {
@@ -164,5 +164,33 @@ describe('decode', () => {
     expect(Array.isArray(result[0])).toBe(true);
     expect(Array.isArray(result[1])).toBe(true);
     expect(Array.isArray(result[2])).toBe(true);
+  });
+});
+
+describe('encode', () => {
+  it('encodes to the canonical string from the polyline specification', () => {
+    // The worked example of the google encoded-polyline algorithm format
+    // (precision 5): [38.5, -120.2] → '_p~iF~ps|U'.
+    expect(encode([[38.5, -120.2]], 5)).toBe('_p~iF~ps|U');
+  });
+
+  it('roundtrips coordinates through encode and decode', () => {
+    const coordinates = [
+      [-33.883, 151.2],
+      [-33.886033, 151.204327],
+      [-33.887199, 151.206907],
+      [-33.911251, 151.227105],
+    ];
+
+    expect(decode(encode(coordinates, 6), 6)).toEqual(coordinates);
+  });
+
+  it('defaults to precision 6', () => {
+    const coordinates = [
+      [-33.886, 151.204],
+      [-33.888, 151.206],
+    ];
+
+    expect(encode(coordinates)).toBe(encode(coordinates, 6));
   });
 });

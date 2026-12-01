@@ -16,6 +16,7 @@ import {
   makeContours,
   makeLocations,
   buildOptimizedRouteRequest,
+  buildStationWalkRequest,
 } from './valhalla';
 
 // Mock the polyline decode function
@@ -679,6 +680,41 @@ describe('valhalla.ts', () => {
 
       expect(mockDecode).not.toHaveBeenCalled();
       expect(result).toEqual([]);
+    });
+  });
+
+  describe('buildStationWalkRequest', () => {
+    it('builds a pedestrian-only two-point request for a station connection', () => {
+      const result = buildStationWalkRequest({
+        from: [-33.886, 151.203],
+        to: [-33.888, 151.206],
+        pedestrianCosting: { walking_speed: 5.1 },
+        excludePolygons: [],
+      });
+
+      expect(result).toEqual({
+        json: {
+          costing: 'pedestrian',
+          costing_options: { pedestrian: { walking_speed: 5.1 } },
+          exclude_polygons: [],
+          locations: [
+            { lat: -33.886, lon: 151.203, type: 'break' },
+            { lat: -33.888, lon: 151.206, type: 'break' },
+          ],
+          units: 'kilometers',
+          id: 'valhalla_directions_station_walk',
+        },
+      });
+    });
+
+    it('defaults the costing options and exclude polygons', () => {
+      const result = buildStationWalkRequest({
+        from: [-33.886, 151.203],
+        to: [-33.888, 151.206],
+      });
+
+      expect(result.json.costing_options).toEqual({ pedestrian: {} });
+      expect(result.json.exclude_polygons).toEqual([]);
     });
   });
 

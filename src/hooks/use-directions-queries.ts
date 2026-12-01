@@ -18,6 +18,7 @@ import {
   mergeTransitVariantOutcomes,
   type TransitVariantOutcome,
 } from '@/utils/transit-route-variants';
+import { refineStationWalks } from '@/utils/transit-station-walks';
 import { forward_geocode, parseGeocodeResponse } from '@/utils/photon';
 import { filterProfileSettings } from '@/utils/filter-profile-settings';
 import { getDirectionsLanguage } from '@/utils/directions-language';
@@ -106,7 +107,7 @@ async function fetchTransitDirections({
 
         try {
           const routeResponse = await requestRoute(valhallaRequest.json);
-          return { variant, response: parseRouteGeometry(routeResponse) };
+          return { variant, response: routeResponse };
         } catch (variantError) {
           // A biased variant can be unsatisfiable (e.g. "Prefer trains" where
           // only buses run) — it just drops out of the offered options.
@@ -127,8 +128,20 @@ async function fetchTransitDirections({
   );
 
   const merged = mergeTransitVariantOutcomes(variantOutcomes);
+
+  // Valhalla teleports the walk legs onto and off of station platforms with
+  // synthetic connector geometry. Re-route those steps as tiny pedestrian-
+  // only requests once per surviving itinerary, before the geometry is
+  // parsed from the shapes.
+  await refineStationWalks(merged, requestRoute, {
+    pedestrianCosting: (
+      settings.costing as { pedestrian?: Record<string, unknown> }
+    ).pedestrian,
+    excludePolygons: settings.directions.exclude_polygons,
+  });
+
   showValhallaWarnings(merged.trip.warnings);
-  return merged;
+  return parseRouteGeometry(merged);
 }
 
 async function fetchDirections() {

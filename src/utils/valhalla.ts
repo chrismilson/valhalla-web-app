@@ -149,6 +149,38 @@ export const buildOptimizedRouteRequest = ({
   return req;
 };
 
+/**
+ * Pedestrian-only two-point request used by refineStationWalks to re-route
+ * one synthetic station connection of a multimodal route (the teleporting
+ * "Enter the ... Station" step). Reuses the user's pedestrian costing
+ * options so the replacement walk matches the rest of the itinerary.
+ */
+export const buildStationWalkRequest = ({
+  from,
+  to,
+  pedestrianCosting = {},
+  excludePolygons = [],
+}: {
+  /** [lat, lng] where the walk starts: the previous maneuver's end point. */
+  from: [number, number];
+  /** [lat, lng] where the walk ends: the transit maneuver's start (or end). */
+  to: [number, number];
+  pedestrianCosting?: Record<string, unknown>;
+  excludePolygons?: GeoJSON.GeoJSON[];
+}) => ({
+  json: {
+    costing: 'pedestrian',
+    costing_options: { pedestrian: pedestrianCosting },
+    exclude_polygons: excludePolygons,
+    locations: [
+      { lat: from[0], lon: from[1], type: 'break' },
+      { lat: to[0], lon: to[1], type: 'break' },
+    ],
+    units: 'kilometers',
+    id: 'valhalla_directions_station_walk',
+  },
+});
+
 export const parseDirectionsGeometry = (data: {
   trip: { legs: { shape: string }[] };
 }) => {
