@@ -5,6 +5,7 @@ import type {
   ActiveWaypoint,
   ActiveWaypoints,
   IsochronesRequestParams,
+  Maneuver,
   Settings,
   ValhallaWarning,
 } from '@/components/types';
@@ -141,13 +142,44 @@ export interface TripModeSegment {
   coordinates: number[][];
 }
 
+// Transit travel types that ride on rails and take the railway line style.
+// Buses, ferries, cable cars etc. get the plain solid line instead.
+const RAIL_TRANSIT_TYPES = new Set(['rail', 'metro', 'tram']);
+
+/**
+ * Valhalla travel_mode/travel_type → the styling mode RouteLines keys on.
+ *
+ * Responses use "pedestrian" (never "walk"), and every transit maneuver is
+ * travel_mode "transit" regardless of vehicle, so bus and ferry legs need
+ * travel_type to send them down the solid line.
+ */
+export const segmentTravelMode = (
+  maneuver: Pick<Maneuver, 'travel_mode' | 'travel_type'>
+): string => {
+  if (
+    maneuver.travel_mode === 'pedestrian' ||
+    maneuver.travel_mode === 'walk'
+  ) {
+    return 'walk';
+  }
+  if (
+    maneuver.travel_mode === 'transit' &&
+    (maneuver.travel_type === undefined ||
+      RAIL_TRANSIT_TYPES.has(maneuver.travel_type))
+  ) {
+    return 'transit';
+  }
+  return 'drive';
+};
+
 /**
  * One feature-worth of shape per run of same-travel-mode maneuvers.
  *
  * Valhalla already breaks legs at travel-mode changes, but grouping the
- * maneuvers of each leg by travel_mode keeps this correct even if a leg ever
- * mixes modes (e.g. a walk to and from a transit platform). Coordinates are
- * [lat, lng], matching parseDirectionsGeometry.
+ * maneuvers of each leg by styling mode keeps this correct even if a leg
+ * ever mixes modes (e.g. a walk to and from a transit platform, or a rail
+ * leg that transfers onto a bus). Coordinates are [lat, lng], matching
+ * parseDirectionsGeometry.
  */
 export const parseTripModeSegments = (data: {
   trip: {
@@ -155,6 +187,7 @@ export const parseTripModeSegments = (data: {
       shape: string;
       maneuvers: {
         travel_mode: string;
+        travel_type?: string;
         begin_shape_index: number;
         end_shape_index: number;
       }[];
@@ -172,17 +205,18 @@ export const parseTripModeSegments = (data: {
       continue;
     }
 
-    let mode = leg.maneuvers[0]!.travel_mode;
+    let mode = segmentTravelMode(leg.maneuvers[0]!);
     let begin = leg.maneuvers[0]!.begin_shape_index;
     let end = leg.maneuvers[0]!.end_shape_index;
 
     for (const maneuver of leg.maneuvers.slice(1)) {
-      if (maneuver.travel_mode !== mode) {
+      const maneuverMode = segmentTravelMode(maneuver);
+      if (maneuverMode !== mode) {
         segments.push({
           travelMode: mode,
           coordinates: shape.slice(begin, end + 1),
         });
-        mode = maneuver.travel_mode;
+        mode = maneuverMode;
         begin = maneuver.begin_shape_index;
       }
       end = maneuver.end_shape_index;

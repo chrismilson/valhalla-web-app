@@ -392,6 +392,7 @@ describe('valhalla.ts', () => {
       shape: string,
       maneuvers: {
         travel_mode: string;
+        travel_type?: string;
         begin_shape_index: number;
         end_shape_index: number;
       }[]
@@ -412,6 +413,7 @@ describe('valhalla.ts', () => {
               { travel_mode: 'walk', begin_shape_index: 0, end_shape_index: 1 },
               {
                 travel_mode: 'transit',
+                travel_type: 'rail',
                 begin_shape_index: 1,
                 end_shape_index: 2,
               },
@@ -527,6 +529,115 @@ describe('valhalla.ts', () => {
 
       expect(result).toEqual([
         { travelMode: 'drive', coordinates: [[50, 10]] },
+      ]);
+    });
+
+    it('should map pedestrian maneuvers to walk', () => {
+      mockDecode.mockReturnValue([
+        [50, 10],
+        [51, 11],
+      ]);
+
+      const result = parseTripModeSegments({
+        trip: {
+          legs: [
+            makeLeg('encoded_shape', [
+              {
+                travel_mode: 'pedestrian',
+                travel_type: 'foot',
+                begin_shape_index: 0,
+                end_shape_index: 1,
+              },
+            ]),
+          ],
+        },
+      });
+
+      expect(result).toEqual([
+        {
+          travelMode: 'walk',
+          coordinates: [
+            [50, 10],
+            [51, 11],
+          ],
+        },
+      ]);
+    });
+
+    it('should keep rail-like transit on the railway style and send buses and ferries to the solid line', () => {
+      for (const [travel_type, expected] of [
+        ['rail', 'transit'],
+        ['metro', 'transit'],
+        ['tram', 'transit'],
+        ['bus', 'drive'],
+        ['ferry', 'drive'],
+        // Unknown/missing transit type keeps the railway style.
+        [undefined, 'transit'],
+      ] as const) {
+        mockDecode.mockReturnValue([[50, 10]]);
+
+        const result = parseTripModeSegments({
+          trip: {
+            legs: [
+              makeLeg('encoded_shape', [
+                {
+                  travel_mode: 'transit',
+                  travel_type,
+                  begin_shape_index: 0,
+                  end_shape_index: 0,
+                },
+              ]),
+            ],
+          },
+        });
+
+        expect(result[0]!.travelMode).toBe(expected);
+      }
+    });
+
+    it('should split a leg at a rail-to-bus transfer within transit', () => {
+      mockDecode.mockReturnValue([
+        [50, 10],
+        [51, 11],
+        [52, 12],
+      ]);
+
+      const result = parseTripModeSegments({
+        trip: {
+          legs: [
+            makeLeg('encoded_shape', [
+              {
+                travel_mode: 'transit',
+                travel_type: 'rail',
+                begin_shape_index: 0,
+                end_shape_index: 1,
+              },
+              {
+                travel_mode: 'transit',
+                travel_type: 'bus',
+                begin_shape_index: 1,
+                end_shape_index: 2,
+              },
+            ]),
+          ],
+        },
+      });
+
+      expect(result).toEqual([
+        {
+          travelMode: 'transit',
+          coordinates: [
+            [50, 10],
+            [51, 11],
+          ],
+        },
+        {
+          travelMode: 'drive',
+          coordinates: [
+            [51, 11],
+            [52, 12],
+          ],
+        },
       ]);
     });
 

@@ -126,7 +126,7 @@ export interface Maneuver {
   end_shape_index: number;
   verbal_multi_cue?: boolean;
   travel_mode: string;
-  travel_type: string;
+  travel_type?: string;
   verbal_transition_alert_instruction?: string;
   bearing_before?: number;
   roundabout_exit_count?: number;
