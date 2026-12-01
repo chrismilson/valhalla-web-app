@@ -40,13 +40,7 @@ describe('ProfilePicker', () => {
 
     expect(screen.getByTestId('profile-button-bicycle')).toBeInTheDocument();
     expect(screen.getByTestId('profile-button-pedestrian')).toBeInTheDocument();
-    expect(screen.getByTestId('profile-button-car')).toBeInTheDocument();
-    expect(screen.getByTestId('profile-button-truck')).toBeInTheDocument();
-    expect(screen.getByTestId('profile-button-bus')).toBeInTheDocument();
-    expect(
-      screen.getByTestId('profile-button-motor_scooter')
-    ).toBeInTheDocument();
-    expect(screen.getByTestId('profile-button-motorcycle')).toBeInTheDocument();
+    expect(screen.getByTestId('profile-button-transit')).toBeInTheDocument();
   });
 
   it('should highlight the active profile', () => {
@@ -57,8 +51,8 @@ describe('ProfilePicker', () => {
     const bicycleButton = screen.getByTestId('profile-button-bicycle');
     expect(bicycleButton).toHaveAttribute('data-state', 'on');
 
-    const carButton = screen.getByTestId('profile-button-car');
-    expect(carButton).toHaveAttribute('data-state', 'off');
+    const pedestrianButton = screen.getByTestId('profile-button-pedestrian');
+    expect(pedestrianButton).toHaveAttribute('data-state', 'off');
   });
 
   it('should call onProfileChange and resetSettings when a different profile is selected', async () => {
@@ -67,10 +61,10 @@ describe('ProfilePicker', () => {
       <ProfilePicker loading={false} onProfileChange={mockOnProfileChange} />
     );
 
-    await user.click(screen.getByTestId('profile-button-car'));
+    await user.click(screen.getByTestId('profile-button-transit'));
 
-    expect(mockResetSettings).toHaveBeenCalledWith('car');
-    expect(mockOnProfileChange).toHaveBeenCalledWith('car');
+    expect(mockResetSettings).toHaveBeenCalledWith('transit');
+    expect(mockOnProfileChange).toHaveBeenCalledWith('transit');
   });
 
   it('should not call handlers when clicking the already active profile', async () => {
@@ -99,8 +93,10 @@ describe('ProfilePicker', () => {
       <ProfilePicker loading={true} onProfileChange={mockOnProfileChange} />
     );
 
-    const carButton = screen.getByTestId('profile-button-car');
-    expect(carButton.querySelector('.animate-spin')).not.toBeInTheDocument();
+    const pedestrianButton = screen.getByTestId('profile-button-pedestrian');
+    expect(
+      pedestrianButton.querySelector('.animate-spin')
+    ).not.toBeInTheDocument();
   });
 
   it('should have accessible labels for each profile button', () => {
@@ -115,19 +111,7 @@ describe('ProfilePicker', () => {
       screen.getByRole('radio', { name: 'Select Pedestrian profile' })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('radio', { name: 'Select Car profile' })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('radio', { name: 'Select Truck profile' })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('radio', { name: 'Select Bus profile' })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('radio', { name: 'Select Motor Scooter profile' })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('radio', { name: 'Select Motorcycle profile' })
+      screen.getByRole('radio', { name: 'Select Public Transport profile' })
     ).toBeInTheDocument();
   });
 
@@ -137,10 +121,10 @@ describe('ProfilePicker', () => {
       <ProfilePicker loading={false} onProfileChange={mockOnProfileChange} />
     );
 
-    await user.hover(screen.getByTestId('profile-button-truck'));
+    await user.hover(screen.getByTestId('profile-button-transit'));
 
     expect(
-      await screen.findByRole('tooltip', { name: 'Truck' })
+      await screen.findByRole('tooltip', { name: 'Public Transport' })
     ).toBeInTheDocument();
   });
 });

@@ -65,7 +65,7 @@ describe('routes', () => {
       expect(() =>
         activeTabBeforeLoad({
           params: { activeTab: 'directions' },
-          search: { profile: 'car' },
+          search: { profile: 'transit' },
         })
       ).not.toThrow();
     });
@@ -74,7 +74,7 @@ describe('routes', () => {
       expect(() =>
         activeTabBeforeLoad({
           params: { activeTab: 'isochrones' },
-          search: { profile: 'truck' },
+          search: { profile: 'pedestrian' },
         })
       ).not.toThrow();
     });
@@ -83,14 +83,14 @@ describe('routes', () => {
       expect(() =>
         activeTabBeforeLoad({
           params: { activeTab: 'isochrones' },
-          search: { profile: 'car' },
+          search: { profile: 'transit' },
         })
       ).not.toThrow();
 
       expect(() =>
         activeTabBeforeLoad({
           params: { activeTab: 'directions' },
-          search: { profile: 'car' },
+          search: { profile: 'transit' },
         })
       ).not.toThrow();
     });

@@ -4,21 +4,11 @@ import { immer } from 'zustand/middleware/immer';
 import type { PossibleSettings } from '@/components/types';
 import {
   settingsInit,
-  settingsInitTruckOverride,
   QUICK_SETTING_PARAMS,
 } from '@/components/settings-panel/settings-options';
 import { z } from 'zod';
 
-export const profileEnum = z.enum([
-  'auto',
-  'bicycle',
-  'pedestrian',
-  'car',
-  'truck',
-  'bus',
-  'motor_scooter',
-  'motorcycle',
-]);
+export const profileEnum = z.enum(['bicycle', 'pedestrian', 'transit']);
 
 export type Profile = z.infer<typeof profileEnum>;
 
@@ -93,11 +83,10 @@ export const useCommonStore = create<CommonStore>()(
           undefined,
           'updateSettings'
         ),
-      resetSettings: (profile) =>
+      resetSettings: () =>
         set(
           (state) => {
-            const base =
-              profile === 'truck' ? settingsInitTruckOverride : settingsInit;
+            const base = settingsInit;
             // Preserve quick-panel params — they're treated as cross-profile
             // user preferences (URL-permalinked) and shouldn't be wiped on a
             // profile change or an explicit Reset.

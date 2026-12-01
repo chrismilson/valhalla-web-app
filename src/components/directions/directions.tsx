@@ -11,6 +11,7 @@ import { MapPinPlus, MapPinXInside } from 'lucide-react';
 import { RouteCard } from './route-card';
 import { useDirectionsStore } from '@/stores/directions-store';
 import { useOptimizedRouteQuery } from '@/hooks/use-optimized-route-query';
+import { useSearch } from '@tanstack/react-router';
 import { Sparkles } from 'lucide-react';
 import {
   Tooltip,
@@ -19,6 +20,7 @@ import {
 } from '@/components/ui/tooltip';
 
 export const DirectionsControl = () => {
+  const { profile } = useSearch({ from: '/$activeTab' });
   const waypoints = useDirectionsStore((state) => state.waypoints);
   const results = useDirectionsStore((state) => state.results);
   const addEmptyWaypointToEnd = useDirectionsStore(
@@ -82,7 +84,10 @@ export const DirectionsControl = () => {
                 variant="outline"
                 onClick={() => optimizeRoute()}
                 disabled={
-                  activeWaypointsCount < 4 || isOptimizing || isOptimized
+                  activeWaypointsCount < 4 ||
+                  isOptimizing ||
+                  isOptimized ||
+                  profile === 'transit'
                 }
                 className="w-full"
               >
@@ -92,7 +97,11 @@ export const DirectionsControl = () => {
             </span>
           </TooltipTrigger>
           <TooltipContent>
-            <p>You should have at least 4 waypoints to optimize the route</p>
+            <p>
+              {profile === 'transit'
+                ? 'Public transport routes cannot be optimized — valhalla does not support multimodal optimized_route'
+                : 'You should have at least 4 waypoints to optimize the route'}
+            </p>
           </TooltipContent>
         </Tooltip>
       </div>

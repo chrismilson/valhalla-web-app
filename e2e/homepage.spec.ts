@@ -18,29 +18,29 @@ test('should retain profile when switching between tabs', async ({ page }) => {
   );
   expect(page.url()).toContain('profile=bicycle');
 
-  await page.getByTestId('profile-button-car').click();
-  await expect(page.getByTestId('profile-button-car')).toHaveAttribute(
+  await page.getByTestId('profile-button-transit').click();
+  await expect(page.getByTestId('profile-button-transit')).toHaveAttribute(
     'data-state',
     'on'
   );
-  expect(page.url()).toContain('profile=car');
+  expect(page.url()).toContain('profile=transit');
 
   await page.getByTestId('isochrones-tab-button').click();
 
-  await expect(page.getByTestId('profile-button-car')).toHaveAttribute(
+  await expect(page.getByTestId('profile-button-transit')).toHaveAttribute(
     'data-state',
     'on'
   );
-  expect(page.url()).toContain('profile=car');
+  expect(page.url()).toContain('profile=transit');
   expect(page.url()).toContain('/isochrones');
 
   await page.getByTestId('directions-tab-button').click();
 
-  await expect(page.getByTestId('profile-button-car')).toHaveAttribute(
+  await expect(page.getByTestId('profile-button-transit')).toHaveAttribute(
     'data-state',
     'on'
   );
-  expect(page.url()).toContain('profile=car');
+  expect(page.url()).toContain('profile=transit');
   expect(page.url()).toContain('/directions');
 });
 
@@ -59,11 +59,7 @@ test('has default elements in the page', async ({ page }) => {
 
   await expect(page.getByTestId('profile-button-bicycle')).toBeVisible();
   await expect(page.getByTestId('profile-button-pedestrian')).toBeVisible();
-  await expect(page.getByTestId('profile-button-car')).toBeVisible();
-  await expect(page.getByTestId('profile-button-truck')).toBeVisible();
-  await expect(page.getByTestId('profile-button-bus')).toBeVisible();
-  await expect(page.getByTestId('profile-button-motor_scooter')).toBeVisible();
-  await expect(page.getByTestId('profile-button-motorcycle')).toBeVisible();
+  await expect(page.getByTestId('profile-button-transit')).toBeVisible();
 
   await expect(page.getByTestId('show-hide-settings-btn')).toBeVisible();
 

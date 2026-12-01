@@ -20,6 +20,10 @@ const mockResults = {
   show: { '0': true },
 };
 
+vi.mock('@tanstack/react-router', () => ({
+  useSearch: () => ({ profile: 'bicycle' }),
+}));
+
 vi.mock('@/stores/directions-store', () => {
   const useDirectionsStore = Object.assign(
     vi.fn((selector) =>

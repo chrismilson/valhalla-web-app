@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import {
   Star,
-  Milestone,
-  DollarSign,
+  Bus,
+  TrainFront,
   Ship,
   Settings,
   SlidersHorizontal,
@@ -22,7 +22,6 @@ import { useCommonStore } from '@/stores/common-store';
 import {
   languageOptions,
   settingsInit,
-  HIGHWAY_TOLL_PROFILES,
   DEFAULT_DIRECTIONS_LANGUAGE,
   type DirectionsLanguage,
 } from '@/components/settings-panel/settings-options';
@@ -89,8 +88,8 @@ const tristateOptions = (Base: LucideIcon): IconEnumOption[] => [
   },
 ];
 
-const HIGHWAY_OPTIONS = tristateOptions(Milestone);
-const TOLL_OPTIONS = tristateOptions(DollarSign);
+const BUS_OPTIONS = tristateOptions(Bus);
+const RAIL_OPTIONS = tristateOptions(TrainFront);
 const FERRY_OPTIONS = tristateOptions(Ship);
 
 const willingnessToOption = (value: number): string => {
@@ -137,9 +136,7 @@ export const QuickSettings = ({
     return getDirectionsLanguage();
   });
 
-  const supportsHighwayToll = profile
-    ? (HIGHWAY_TOLL_PROFILES as readonly string[]).includes(profile)
-    : false;
+  const isTransit = profile === 'transit';
 
   // Hydrate store from URL on mount (URL wins when present).
   const urlSettingsHydrated = useRef(false);
@@ -150,11 +147,11 @@ export const QuickSettings = ({
     if (search.use_ferry !== undefined) {
       updateSettings('use_ferry', search.use_ferry);
     }
-    if (search.use_highways !== undefined) {
-      updateSettings('use_highways', search.use_highways);
+    if (search.use_bus !== undefined) {
+      updateSettings('use_bus', search.use_bus);
     }
-    if (search.use_tolls !== undefined) {
-      updateSettings('use_tolls', search.use_tolls);
+    if (search.use_rail !== undefined) {
+      updateSettings('use_rail', search.use_rail);
     }
     if (search.alternates !== undefined) {
       updateSettings('alternates', search.alternates);
@@ -174,14 +171,14 @@ export const QuickSettings = ({
           settings.use_ferry === settingsInit.use_ferry
             ? undefined
             : (settings.use_ferry as number),
-        use_highways:
-          settings.use_highways === settingsInit.use_highways
+        use_bus:
+          settings.use_bus === settingsInit.use_bus
             ? undefined
-            : (settings.use_highways as number),
-        use_tolls:
-          settings.use_tolls === settingsInit.use_tolls
+            : (settings.use_bus as number),
+        use_rail:
+          settings.use_rail === settingsInit.use_rail
             ? undefined
-            : (settings.use_tolls as number),
+            : (settings.use_rail as number),
         alternates:
           settings.alternates === settingsInit.alternates
             ? undefined
@@ -193,8 +190,8 @@ export const QuickSettings = ({
     });
   }, [
     settings.use_ferry,
-    settings.use_highways,
-    settings.use_tolls,
+    settings.use_bus,
+    settings.use_rail,
     settings.alternates,
     language,
     navigate,
@@ -245,6 +242,33 @@ export const QuickSettings = ({
       >
         <div className="space-y-1.25">
           <div className="flex flex-wrap items-center gap-2 py-1">
+            {isTransit && (
+              <>
+                <IconEnumButton
+                  id="use_bus"
+                  label="Buses"
+                  value={willingnessToOption(settings.use_bus as number)}
+                  options={BUS_OPTIONS}
+                  fallbackOption={customOption(Bus, settings.use_bus as number)}
+                  onValueChange={(value) =>
+                    handleSettingChange('use_bus', optionToWillingness(value))
+                  }
+                />
+                <IconEnumButton
+                  id="use_rail"
+                  label="Trains, metro and light rail"
+                  value={willingnessToOption(settings.use_rail as number)}
+                  options={RAIL_OPTIONS}
+                  fallbackOption={customOption(
+                    TrainFront,
+                    settings.use_rail as number
+                  )}
+                  onValueChange={(value) =>
+                    handleSettingChange('use_rail', optionToWillingness(value))
+                  }
+                />
+              </>
+            )}
             <IconEnumButton
               id="use_ferry"
               label="Use ferries"
@@ -255,39 +279,6 @@ export const QuickSettings = ({
                 handleSettingChange('use_ferry', optionToWillingness(value))
               }
             />
-            {supportsHighwayToll && (
-              <>
-                <IconEnumButton
-                  id="use_highways"
-                  label="Use highways"
-                  value={willingnessToOption(settings.use_highways as number)}
-                  options={HIGHWAY_OPTIONS}
-                  fallbackOption={customOption(
-                    Milestone,
-                    settings.use_highways as number
-                  )}
-                  onValueChange={(value) =>
-                    handleSettingChange(
-                      'use_highways',
-                      optionToWillingness(value)
-                    )
-                  }
-                />
-                <IconEnumButton
-                  id="use_tolls"
-                  label="Use tolls"
-                  value={willingnessToOption(settings.use_tolls as number)}
-                  options={TOLL_OPTIONS}
-                  fallbackOption={customOption(
-                    DollarSign,
-                    settings.use_tolls as number
-                  )}
-                  onValueChange={(value) =>
-                    handleSettingChange('use_tolls', optionToWillingness(value))
-                  }
-                />
-              </>
-            )}
             {showTravelTime && (
               <div className="ml-auto">
                 <DateTimeButton

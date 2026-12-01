@@ -10,6 +10,12 @@ import type {
 } from '@/components/types';
 import { getBaseUrl, getDefaultBaseUrl, normalizeBaseUrl } from './base-url';
 
+// UI profile → valhalla costing model. Public transport rides valhalla's
+// multimodal costing (walk + transit); there is no standalone transit
+// costing.
+export const valhallaCosting = (profile: string): string =>
+  profile === 'transit' ? 'multimodal' : profile;
+
 export const getValhallaUrl = () => getBaseUrl();
 
 /**
@@ -26,12 +32,8 @@ export const buildLocateRequest = (
   latLng: { lat: number; lng: number },
   profile: Profile
 ) => {
-  let valhalla_profile = profile;
-  if (profile === 'car') {
-    valhalla_profile = 'auto';
-  }
   return {
-    costing: valhalla_profile,
+    costing: valhallaCosting(profile),
     locations: [{ lat: latLng.lat, lon: latLng.lng }],
   };
 };
@@ -61,18 +63,20 @@ export const buildDirectionsRequest = ({
   dateTime: { type: number; value: string };
   language: string;
 }) => {
-  let valhalla_profile = profile;
+  const valhalla_profile = valhallaCosting(profile);
 
-  if (profile === 'car') {
-    valhalla_profile = 'auto';
-  }
+  // filterProfileSettings pre-nests the options for the multimodal profile
+  // (pedestrian/transit sub-costings); other profiles are flat and go under
+  // their own costing key.
+  const costing_options =
+    valhalla_profile === 'multimodal'
+      ? (settings.costing as Record<string, unknown>)
+      : { [valhalla_profile]: { ...settings.costing } };
 
   const req = {
     json: {
       costing: valhalla_profile,
-      costing_options: {
-        [valhalla_profile]: { ...settings.costing },
-      },
+      costing_options,
       exclude_polygons: settings.directions.exclude_polygons,
       locations: makeLocations(activeWaypoints),
       units: 'kilometers',
@@ -101,16 +105,15 @@ export const buildOptimizedRouteRequest = ({
   settings: Settings;
   language: string;
 }) => {
-  let valhalla_profile = profile;
-  if (profile === 'car') {
-    valhalla_profile = 'auto';
-  }
+  const valhalla_profile = valhallaCosting(profile);
+  const costing_options =
+    valhalla_profile === 'multimodal'
+      ? (settings.costing as Record<string, unknown>)
+      : { [valhalla_profile]: { ...settings.costing } };
   const req = {
     json: {
       costing: valhalla_profile,
-      costing_options: {
-        [valhalla_profile]: { ...settings.costing },
-      },
+      costing_options,
       locations: makeLocations(activeWaypoints),
       units: 'kilometers',
       elevation_interval: 30,
@@ -137,33 +140,40 @@ export const buildIsochronesRequest = ({
   profile,
   center,
   settings,
+  dateTime,
   denoise,
   generalize,
   maxRange,
   interval,
 }: IsochronesRequestParams) => {
-  let valhalla_profile = profile;
+  const valhalla_profile = valhallaCosting(profile);
+  const costing_options =
+    valhalla_profile === 'multimodal'
+      ? (settings.costing as Record<string, unknown>)
+      : { [valhalla_profile]: { ...settings.costing } };
 
-  if (profile === 'car') {
-    valhalla_profile = 'auto';
-  }
-
-  return {
+  const req = {
     json: {
       polygons: true,
       denoise,
       generalize,
       show_locations: true,
       costing: valhalla_profile,
-      costing_options: {
-        [valhalla_profile]: { ...settings.costing },
-      },
+      costing_options,
       contours: makeContours({ maxRange, interval }),
       locations: makeLocations([center as ActiveWaypoint]),
       units: 'kilometers',
       id: `valhalla_isochrones_lonlat_${center.displaylnglat.toString()}_range_${maxRange.toString()}_interval_${interval.toString()}`,
     },
   };
+
+  if (dateTime && dateTime.type > -1) {
+    // Time-dependent isochrones are required for multimodal to look up the
+    // baked schedule; pedestrian/bicycle ignore it.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (req.json as any).date_time = dateTime;
+  }
+  return req;
 };
 
 export const makeContours = ({

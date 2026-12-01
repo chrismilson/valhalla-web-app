@@ -24,7 +24,7 @@ import { ServerSettings } from '@/components/settings-panel/server-settings';
 import { HierarchyLimitsSettings } from '@/components/settings-panel/hierarchy-limits-settings';
 import { MultiSelectSetting } from '../ui/multiselect-setting';
 
-type ProfileWithSettings = Exclude<Profile, 'auto'>;
+type ProfileWithSettings = Profile;
 
 // Only meaningful for /route requests, so hidden on the isochrones tab.
 const DIRECTIONS_ONLY_PARAMS: Set<string> = new Set(['alternates']);

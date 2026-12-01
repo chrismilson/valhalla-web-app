@@ -1,5 +1,4 @@
 import type { BicycleType, PedestrianType } from '@/components/types';
-import type { Profile } from '@/stores/common-store';
 
 interface NumericSetting {
   name: string;
@@ -36,18 +35,11 @@ interface SettingsGroup {
   list: ListSetting[];
 }
 
-export type SettingsProfile =
-  | 'truck'
-  | 'car'
-  | 'bus'
-  | 'pedestrian'
-  | 'motor_scooter'
-  | 'bicycle'
-  | 'motorcycle';
+export type SettingsProfile = 'pedestrian' | 'bicycle' | 'transit';
 
 const createSettings = (
   numeric: NumericSetting[],
-  boolean: BooleanSetting[],
+  boolean: BooleanSetting[] = [],
   enumSettings: EnumSetting[] = [],
   listSettings: ListSetting[] = []
 ): SettingsGroup => ({
@@ -56,92 +48,6 @@ const createSettings = (
   enum: enumSettings,
   list: listSettings,
 });
-
-const length = {
-  name: 'Length',
-  param: 'length',
-  unit: 'm',
-  description: 'The length of the vehicle',
-  settings: {
-    min: 1.0,
-    max: 50.0,
-    step: 0.5,
-  },
-};
-
-const width = {
-  name: 'Width',
-  param: 'width',
-  unit: 'm',
-  description: 'The width of the vehicle',
-  settings: {
-    min: 1.0,
-    max: 10,
-    step: 0.5,
-  },
-};
-
-const weight = {
-  name: 'Weight',
-  param: 'weight',
-  unit: 'tons',
-  description: 'The weight of the vehicle',
-  settings: {
-    min: 1,
-    max: 100,
-    step: 1,
-  },
-};
-
-const height = {
-  name: 'Height',
-  param: 'height',
-  unit: 'm',
-  description: 'The height of the vehicle',
-  settings: {
-    min: 1,
-    max: 10,
-    step: 0.5,
-  },
-};
-
-const axleLoad = {
-  name: 'Axle load',
-  param: 'axle_load',
-  description: 'The axle load of the vehicle',
-  unit: 'tons',
-  settings: {
-    min: 1,
-    max: 50,
-    step: 1,
-  },
-};
-
-const countryCrossingPenalty = {
-  name: 'Border Penalty',
-  param: 'country_crossing_penalty',
-  description:
-    'A penalty applied for a country crossing. This penalty can be used to create paths that avoid spanning country boundaries. The default penalty is 0.',
-  unit: 'sec',
-  settings: {
-    min: 0,
-    max: 43200,
-    step: 60,
-  },
-};
-
-const countryCrossingCost = {
-  name: 'Border Cost',
-  param: 'country_crossing_cost',
-  description:
-    'A cost applied when encountering an international border. This cost is added to the estimated and elapsed times. The default cost is 600 seconds.',
-  unit: 'sec',
-  settings: {
-    min: 0,
-    max: 43200,
-    step: 100,
-  },
-};
 
 const maneuverPenalty = {
   name: 'Maneuver Penalty',
@@ -186,7 +92,7 @@ const destinationOnlyPenalty = {
   name: 'Destination-only Penalty',
   param: 'destination_only_penalty',
   description:
-    'A penalty applied when entering an road which is only allowed to enter if necessary to reach the destination.',
+    'A penalty applied for entering a road which is only allowed to be entered if necessary to reach the destination.',
   unit: 'sec',
   settings: {
     min: 0,
@@ -208,155 +114,6 @@ const elevatorPenalty = {
   },
 };
 
-const tollBoothCost = {
-  name: 'Toll Booth Cost',
-  param: 'toll_booth_cost',
-  description:
-    'A cost applied when a toll booth is encountered. This cost is added to the estimated and elapsed times. The default cost is 15 seconds.',
-  unit: 'sec',
-  settings: {
-    min: 0,
-    max: 43200,
-    step: 5,
-  },
-};
-
-const tollBoothPenalty = {
-  name: 'Toll Booth Penalty',
-  param: 'toll_booth_penalty',
-  description:
-    'A penalty applied to the cost when a toll booth is encountered. This penalty can be used to create paths that avoid toll roads. The default toll booth penalty is 0.',
-  unit: '',
-  settings: {
-    min: 0,
-    max: 43200,
-    step: 10,
-  },
-};
-
-const fixedSpeed = {
-  name: 'Fixed Speed',
-  param: 'fixed_speed',
-  description:
-    'Fixed speed the vehicle can go. Used to override the calculated speed. Can be useful if speed of vehicle is known. fixed_speed must be between 1 and 252 KPH. The default value is 0 KPH which disables fixed speed and falls back to the standard calculated speed based on the road attribution.',
-  unit: 'kph',
-  settings: {
-    min: 0,
-    max: 252,
-    step: 1,
-  },
-};
-
-const axleCount = {
-  name: 'Axle Count',
-  param: 'axle_count',
-  description: 'The axle count of the truck. Default 5.',
-  unit: 'count',
-  settings: {
-    min: 2,
-    max: 10,
-    step: 1,
-  },
-};
-
-const includeHOV2 = {
-  name: 'Include HOV2',
-  param: 'include_hov2',
-  description:
-    'A boolean value which indicates the desire to include HOV roads with a 2-occupant requirement in the route when advantageous. Default false.',
-};
-
-const includeHOV3 = {
-  name: 'Include HOV 3',
-  param: 'include_hov3',
-  description:
-    'A boolean value which indicates the desire to include HOV roads with a 3-occupant requirement in the route when advantageous. Default false.',
-};
-
-const includeHot = {
-  name: 'Include HOT Lanes',
-  param: 'include_hot',
-  description:
-    "A boolean value which indicates the desire to include tolled HOV roads which require the driver to pay a toll if the occupant requirement isn't met. Default false.",
-};
-
-const speedTypes = {
-  name: 'Speed Types',
-  param: 'speed_types',
-  description: 'Which speed types to use.',
-  options: ['current', 'predicted', 'freeflow', 'constrained'],
-};
-
-const transitStartEndMaxDistance = {
-  name: 'Transit Start/End Max Distance',
-  param: 'transit_start_end_max_distance',
-  description:
-    'Maximum walking distance at the beginning or end of a transit route',
-  unit: 'meters',
-  settings: {
-    min: 0,
-    max: 10000,
-    step: 100,
-  },
-};
-
-const transitTransferMaxDistance = {
-  name: 'Transit Transfer Max Distance',
-  param: 'transit_transfer_max_distance',
-  description:
-    'A pedestrian option that can be added to the request to extend the defaults (800 meters or 0.5 miles). This is the maximum walking distance between transfers.',
-  unit: 'meters',
-  settings: {
-    min: 0,
-    max: 8000,
-    step: 1,
-  },
-};
-
-const hazardousMaterials = {
-  name: 'Hazardous materials',
-  description: 'Whether the vehicle is carrying hazardous materials',
-  param: 'hazmat',
-};
-
-const useHighways = {
-  name: 'Use Highways',
-  param: 'use_highways',
-  description:
-    'This value indicates the willingness to take highways. This is a range of values between 0 and 1. Values near 0 attempt to avoid highways and values near 1 will favor highways. Note that sometimes highways are required to complete a route so values of 0 are not guaranteed to avoid highways entirely.',
-  unit: 'willingness',
-  settings: {
-    min: 0,
-    max: 1,
-    step: 0.1,
-  },
-};
-
-const useDistance = {
-  name: 'Use Distance',
-  param: 'use_distance',
-  description:
-    'A factor that allows controlling the contribution of distance and time to the route costs. The value is in range between 0 and 1, where 0 only takes time into account (default) and 1 only distance. A factor of 0.5 will weight them roughly equally.',
-  unit: 'willingness',
-  settings: {
-    min: 0,
-    max: 1,
-    step: 0.1,
-  },
-};
-
-const useTollways = {
-  name: 'Use Tollways',
-  param: 'use_tolls',
-  description:
-    'This value indicates the willingness to take roads with tolls. This is a range of values between 0 and 1. Values near 0 attempt to avoid toll roads and values near 1 will favor them. Note that sometimes roads with tolls are required to complete a route so values of 0 are not guaranteed to avoid them entirely.',
-  unit: 'willingness',
-  settings: {
-    min: 0,
-    max: 1,
-    step: 0.1,
-  },
-};
 const useFerry = {
   name: 'Use Ferries',
   param: 'use_ferry',
@@ -383,24 +140,11 @@ const useLit = {
   },
 };
 
-const ferryCost = {
-  name: 'Ferry Cost',
-  param: 'ferry_cost',
-  description:
-    'A cost applied when entering a ferry. This cost is added to the estimated and elapsed times. The default cost is 300 seconds (5 minutes).',
-  unit: 'sec',
-  settings: {
-    min: 0,
-    max: 43200,
-    step: 100,
-  },
-};
-
 const useLivingStreets = {
   name: 'Use Living Streets',
   param: 'use_living_streets',
   description:
-    'This value indicates the willingness to take living streets. This is a range of values between 0 and 1. Values near 0 attempt to avoid living streets and values near 1 will favor living streets. The default value is 0 for trucks, 0.1 for cars, buses, motor scooters and motorcycles. Note that sometimes living streets are required to complete a route so values of 0 are not guaranteed to avoid living streets entirely.',
+    'This value indicates the willingness to take living streets. This is a range of values between 0 and 1. Values near 0 attempt to avoid living streets and values near 1 will favor living streets. Note that sometimes living streets are required to complete a route so values of 0 are not guaranteed to avoid living streets entirely.',
   unit: 'willingness',
   settings: {
     min: 0,
@@ -413,7 +157,7 @@ const useTracks = {
   name: 'Use Tracks',
   param: 'use_tracks',
   description:
-    'This value indicates the willingness to take track roads. This is a range of values between 0 and 1. Values near 0 attempt to avoid tracks and values near 1 will favor tracks a little bit. The default value is 0 for autos, 0.5 for motor scooters and motorcycles. Note that sometimes tracks are required to complete a route so values of 0 are not guaranteed to avoid tracks entirely.',
+    'This value indicates the willingness to take track roads. This is a range of values between 0 and 1. Values near 0 attempt to avoid tracks and values near 1 will favor tracks a little bit. Note that sometimes tracks are required to complete a route so values of 0 are not guaranteed to avoid tracks entirely.',
   unit: 'willingness',
   settings: {
     min: 0,
@@ -435,85 +179,11 @@ const privateAccessPenalty = {
   },
 };
 
-const ignoreClosures = {
-  name: 'Ignore Closures',
-  description:
-    'If set to true, ignores all closures, marked due to live traffic closures, during routing. ',
-  param: 'ignore_closures',
-};
-
-const ignoreRestrictions = {
-  name: 'Ignore Restrictions',
-  description:
-    'If set to true, ignores any restrictions (e.g. turn/dimensional/conditional restrictions). Especially useful for matching GPS traces to the road network regardless of restrictions.',
-  param: 'ignore_restrictions',
-};
-
-const ignoreAccess = {
-  name: 'Ignore Access',
-  description:
-    'If set to true, will ignore mode-specific access tags. Especially useful for matching GPS traces to the road network regardless of restrictions.',
-  param: 'ignore_access',
-};
-
-const closureFactor = {
-  name: 'Closure Factor',
-  param: 'closure_factor',
-  description:
-    "A factor that penalizes the cost when traversing a closed edge (eg: if search_filter.exclude_closures is false for origin and/or destination location and the route starts/ends on closed edges). Its value can range from 1.0 - don't penalize closed edges, to 10.0 - apply high cost penalty to closed edges. Default value is 9.0",
-  unit: 'penalty',
-  settings: {
-    min: 1,
-    max: 10,
-    step: 0.5,
-  },
-};
-
-const servicePenalty = {
-  name: 'Service Penalty',
-  param: 'service_penalty',
-  description:
-    'A penalty applied for transition to generic service road. The default penalty is 0 trucks and 15 for cars, buses, motor scooters and motorcycles.',
-  unit: 'penalty',
-  settings: {
-    min: 0,
-    max: 43200,
-    step: 5,
-  },
-};
-
-const serviceFactor = {
-  name: 'Service Factor',
-  param: 'service_factor',
-  description:
-    'A factor that modifies (multiplies) the cost when generic service roads are encountered. The default service_factor is 1.',
-  unit: 'factor',
-  settings: {
-    min: 0.1,
-    max: 100000,
-    step: 0.1,
-  },
-};
-
-const excludeUnpaved = {
-  name: 'Exclude Unpaved',
-  description:
-    'This value indicates whether or not the path may include unpaved roads. If set to true, a route is allowed to start and end with unpaved roads, but is not allowed to have them in the middle, otherwise they are allowed.',
-  param: 'exclude_unpaved',
-};
-
 const shortest = {
   name: 'Shortest',
   description:
     'Changes the metric to quasi-shortest, i.e. purely distance-based costing. Note, this will disable all other costings & penalties. Also note, shortest will not disable hierarchy pruning, leading to potentially sub-optimal routes for some costing models. The default is false.',
   param: 'shortest',
-};
-
-const excludeCashOnlyTolls = {
-  name: 'Exclude Cash Only Tolls',
-  description:
-    'A boolean value which indicates the desire to avoid routes with cash-only tolls.',
-  param: 'exclude_cash_only_tolls',
 };
 
 const useGeocoding = {
@@ -534,13 +204,6 @@ const alternates = {
     max: 5,
     step: 1,
   },
-};
-
-const ignoreHierarchies = {
-  name: 'Disable Hierarchies',
-  description:
-    'Forces routing algorithms to not use hierarchies (or shortcuts)',
-  param: 'disable_hierarchy_pruning',
 };
 
 export const sendHierarchyLimits = {
@@ -710,32 +373,6 @@ const avoidBadSurfaces = {
   },
 };
 
-const topSpeed = {
-  name: 'Top Speed',
-  param: 'top_speed',
-  description:
-    'Top speed the vehicle can go. Also used to avoid roads with higher speeds than this value. top_speed must be between 10 and 252 KPH. The default value is 140 KPH.',
-  unit: 'kmh',
-  settings: {
-    min: 10,
-    max: 252,
-    step: 5,
-  },
-};
-
-const usePrimary = {
-  name: 'Use Primary',
-  param: 'use_primary',
-  description:
-    "A riders's propensity to use primary roads. This is a range of values from 0 to 1, where 0 attempts to avoid primary roads, and 1 indicates the rider is more comfortable riding on primary roads. Based on the use_primary factor, roads with certain classifications and higher speeds are penalized in an attempt to avoid them when finding the best path. The default value is 0.5.",
-  unit: 'willingness',
-  settings: {
-    min: 0,
-    max: 1,
-    step: 0.1,
-  },
-};
-
 const walkingSpeed = {
   name: 'Walking Speed',
   param: 'walking_speed',
@@ -827,36 +464,44 @@ const maxHikingDifficulty = {
   },
 };
 
-const useTrails = {
-  name: 'Use Trails',
-  param: 'use_trails',
-  unit: 'willingness',
-  description: `A riders's desire for adventure in their routes. This is a range of values from 0 to 1, where 0 will avoid trails, tracks, unclassified or bad surfaces and values towards 1 will tend to avoid major roads and route on secondary roads. The default value is 0.0.`,
-  settings: {
-    min: 0,
-    max: 1,
-    step: 0.1,
-  },
-};
-
-const useTruckRoutes = {
-  name: 'Use Truck Routes',
-  param: 'use_truck_route',
-  unit: 'willingness',
-  description: `A riders's desire for adventure in their routes. This is a range of values from 0 to 1, where 0 will avoid trails, tracks, unclassified or bad surfaces and values towards 1 will tend to avoid major roads and route on secondary roads. The default value is 0.0.`,
-  settings: {
-    min: 0,
-    max: 1,
-    step: 0.1,
-  },
-};
-
-export const denoise = {
-  name: 'Denoise',
+const servicePenalty = {
+  name: 'Service Penalty',
+  param: 'service_penalty',
   description:
-    'A floating point value from 0 to 1 (default of 1) which can be used to remove smaller contours. A value of 1 will only return the largest contour for a given time value. A value of 0.5 drops any contours that are less than half the area of the largest contour in the set of contours for that same time value.',
-  param: 'denoise',
-  unit: '',
+    'A penalty applied for transition to generic service road. The default penalty is 0 trucks and 15 for cars, buses, motor scooters and motorcycles.',
+  unit: 'penalty',
+  settings: {
+    min: 0,
+    max: 43200,
+    step: 5,
+  },
+};
+
+const serviceFactor = {
+  name: 'Service Factor',
+  param: 'service_factor',
+  description:
+    'A factor that modifies (multiplies) the cost when generic service roads are encountered. The default service_factor is 1.',
+  unit: 'factor',
+  settings: {
+    min: 0.1,
+    max: 100000,
+    step: 0.1,
+  },
+};
+
+// ---- multimodal (public transport) options ----
+// Sent under costing_options.transit in multimodal requests. Valhalla has
+// no hard exclusion: 0 penalizes the mode heavily but may still use it
+// when nothing else connects. Trains, metro and light rail all fold into
+// use_rail (they are the same costing class); ferries have no knob and
+// are always on the table.
+const useBus = {
+  name: 'Use Bus',
+  param: 'use_bus',
+  description:
+    'A range of values from 0 (heavily penalize buses) to 1 (strongly prefer buses). 0.5 is neutral. Valhalla cannot exclude a mode outright — a value of 0 only makes buses a last resort.',
+  unit: 'willingness',
   settings: {
     min: 0,
     max: 1,
@@ -864,15 +509,67 @@ export const denoise = {
   },
 };
 
-export const generalize = {
-  name: 'Generalize',
+const useRail = {
+  name: 'Use Rail',
+  param: 'use_rail',
   description:
-    'A floating point value in meters used as the tolerance for Douglas-Peucker generalization. Note: Generalization of contours can lead to self-intersections, as well as intersections of adjacent contours.',
-  param: 'generalize',
+    'A range of values from 0 (heavily penalize rail) to 1 (strongly prefer rail). 0.5 is neutral. Covers trains, metro and light rail — valhalla costs them as one class, so this is an all-or-nothing preference for the rail family.',
+  unit: 'willingness',
+  settings: {
+    min: 0,
+    max: 1,
+    step: 0.1,
+  },
+};
+
+const useTransfers = {
+  name: 'Use Transfers',
+  param: 'use_transfers',
+  description:
+    'A range of values from 0 (heavily penalize transfers) to 1 (comfortable with transfers). 0.5 is neutral. Higher values make itineraries with more interchange legs attractive, lower values favor single-vehicle trips.',
+  unit: 'willingness',
+  settings: {
+    min: 0,
+    max: 1,
+    step: 0.1,
+  },
+};
+
+const modeFactor = {
+  name: 'Walk Reluctance',
+  param: 'mode_factor',
+  description:
+    'A factor the cost of pedestrian edges is multiplied with on public transport requests. The default of 1.5 discourages walking; higher values make transit even more dominant, lower values allow longer walk legs (e.g. walking instead of a short light-rail hop).',
+  unit: 'factor',
+  settings: {
+    min: 0.5,
+    max: 10,
+    step: 0.5,
+  },
+};
+
+const transitStartEndMaxDistance = {
+  name: 'Transit Start/End Max Distance',
+  param: 'transit_start_end_max_distance',
+  description:
+    'Maximum walking distance at the beginning or end of a transit route',
   unit: 'meters',
   settings: {
     min: 0,
-    max: 1000,
+    max: 10000,
+    step: 100,
+  },
+};
+
+const transitTransferMaxDistance = {
+  name: 'Transit Transfer Max Distance',
+  param: 'transit_transfer_max_distance',
+  description:
+    'A pedestrian option that can be added to the request to extend the defaults (800 meters or 0.5 miles). This is the maximum walking distance between transfers.',
+  unit: 'meters',
+  settings: {
+    min: 0,
+    max: 8000,
     step: 1,
   },
 };
@@ -918,63 +615,45 @@ export const DIRECTIONS_LANGUAGE_STORAGE_KEY = 'directions_language';
 
 // Cross-profile user preferences that are URL-permalinked (by QuickSettings),
 // so resetSettings preserves them. All are sliders in the advanced panel;
-// use_highways / use_tolls / use_ferry additionally have left-sidebar icons
-// that are just presets (0 / 0.5 / 1) writing the slider value — requests
-// always send the slider value.
+// use_ferry / use_bus / use_rail additionally have left-sidebar icons that
+// are just presets (0 / 0.5 / 1) writing the slider value — requests always
+// send the slider value.
 export const QUICK_SETTING_PARAMS = [
-  'use_highways',
-  'use_tolls',
   'use_ferry',
+  'use_bus',
+  'use_rail',
   'alternates',
 ] as const;
 
-// Profiles where use_highways / use_tolls are meaningful costing options.
-// Pedestrian, bicycle, motor_scooter ignore them, so the QuickSettings panel
-// only renders those two controls when the active profile is in this list.
-export const HIGHWAY_TOLL_PROFILES = [
-  'car',
-  'truck',
-  'bus',
-  'motorcycle',
-] as const satisfies readonly Profile[];
+// Params of the transit profile that belong to valhalla's transit costing
+// (costing_options.transit); everything else in that profile goes to the
+// pedestrian sub-costing (costing_options.pedestrian). See
+// filter-profile-settings.ts.
+export const MULTIMODAL_TRANSIT_PARAMS = new Set<string>([
+  'use_bus',
+  'use_rail',
+  'use_transfers',
+]);
 
 export const settingsInit = {
   maneuver_penalty: 5,
-  country_crossing_penalty: 0,
-  country_crossing_cost: 600,
-  length: 21.5,
-  width: 1.6,
-  height: 1.9,
-  weight: 21.77,
-  axle_load: 9,
-  hazmat: false,
-  use_highways: 0.5,
-  use_tolls: 0.5,
+  gate_cost: 30,
+  gate_penalty: 300,
   use_ferry: 0.5,
-  ferry_cost: 300,
   use_living_streets: 0.5,
   use_tracks: 0,
-  use_distance: 0,
   private_access_penalty: 450,
   destination_only_penalty: 300,
   elevator_penalty: 120,
-  ignore_closures: false,
-  ignore_restrictions: false,
-  ignore_access: false,
-  closure_factor: 9,
   service_penalty: 15,
   service_factor: 1,
-  exclude_unpaved: false,
   shortest: false,
-  exclude_cash_only_tolls: false,
   bicycle_type: 'Hybrid' as BicycleType,
   type: 'Foot' as PedestrianType,
   cycling_speed: 20,
   use_roads: 0.5,
   use_hills: 0.5,
   avoid_bad_surfaces: 0.25,
-  top_speed: 140,
-  use_primary: 0.5,
   walking_speed: 5.1,
   walkway_factor: 1,
   sidewalk_factor: 1,
@@ -985,23 +664,15 @@ export const settingsInit = {
   exclude_polygons: [],
   use_geocoding: true,
   use_lit: 0,
-  axle_count: 5,
-  fixed_speed: 0,
-  toll_booth_penalty: 0,
-  toll_booth_cost: 15,
-  gate_penalty: 300,
-  gate_cost: 30,
-  include_hov2: false,
-  include_hov3: false,
-  include_hot: false,
   transit_start_end_max_distance: 2145,
   transit_transfer_max_distance: 800,
-  disable_hierarchy_pruning: false,
-  use_trails: 0,
+  mode_factor: 1.5,
+  use_bus: 0.5,
+  use_rail: 0.5,
+  use_transfers: 0.5,
   denoise: 0.1,
   generalize: 0,
   alternates: 2,
-  speed_types: ['current', 'freeflow', 'predicted', 'constrained'],
   use_hierarchy_limits: false,
   hierarchy_limits_1_max_up_transitions: 400,
   hierarchy_limits_1_expand_within_distance: 20000,
@@ -1009,97 +680,10 @@ export const settingsInit = {
   hierarchy_limits_2_expand_within_distance: 5000,
 };
 
-export const settingsInitTruckOverride = {
-  ...settingsInit,
-  width: 2.6,
-  height: 4.11,
-};
-
 const gateSettings = [maneuverPenalty, gateCost, gatePenalty] as const;
-const borderSettings = [countryCrossingCost, countryCrossingPenalty] as const;
 const serviceSettings = [servicePenalty, serviceFactor] as const;
-// Willingness sliders first (highways/tolls/ferry mirror the QuickSettings
-// icons), then the toll booth / ferry costs.
-const roadUseSettings = [
-  useHighways,
-  useTollways,
-  useFerry,
-  useLivingStreets,
-  tollBoothCost,
-  tollBoothPenalty,
-  ferryCost,
-] as const;
-const hovFlags = [includeHOV2, includeHOV3, includeHot] as const;
-const ignoreFlags = [ignoreClosures, ignoreRestrictions, ignoreAccess] as const;
-
-const commonVehicleProfileNumeric = [
-  width,
-  height,
-  topSpeed,
-  fixedSpeed,
-  privateAccessPenalty,
-  destinationOnlyPenalty,
-  closureFactor,
-  ...serviceSettings,
-  ...gateSettings,
-  ...borderSettings,
-] as const;
-
-const commonVehicleProfileBoolean = [
-  shortest,
-  ...hovFlags,
-  ignoreHierarchies,
-] as const;
-
-const commonGeneralNumeric = [
-  ...roadUseSettings,
-  useDistance,
-  useTracks,
-] as const;
-
-const commonGeneralBoolean = [
-  ...ignoreFlags,
-  excludeUnpaved,
-  excludeCashOnlyTolls,
-] as const;
 
 export const profileSettings: Record<SettingsProfile, SettingsGroup> = {
-  truck: createSettings(
-    [
-      length,
-      width,
-      weight,
-      height,
-      axleLoad,
-      axleCount,
-      topSpeed,
-      fixedSpeed,
-      ...gateSettings,
-      privateAccessPenalty,
-      closureFactor,
-      ...serviceSettings,
-      ...borderSettings,
-      useTruckRoutes,
-    ],
-    [hazardousMaterials, shortest, ignoreHierarchies],
-    [],
-    [speedTypes]
-  ),
-
-  car: createSettings(
-    [...commonVehicleProfileNumeric],
-    [...commonVehicleProfileBoolean],
-    [],
-    [speedTypes]
-  ),
-
-  bus: createSettings(
-    [length, weight, ...commonVehicleProfileNumeric],
-    [...commonVehicleProfileBoolean],
-    [],
-    [speedTypes]
-  ),
-
   pedestrian: createSettings(
     [
       useHills,
@@ -1119,49 +703,29 @@ export const profileSettings: Record<SettingsProfile, SettingsGroup> = {
     [pedestrianType]
   ),
 
-  motor_scooter: createSettings(
-    [
-      useHills,
-      topSpeed,
-      usePrimary,
-      useLivingStreets,
-      ...gateSettings,
-      ...borderSettings,
-    ],
-    [shortest, ignoreHierarchies],
-    [],
-    [speedTypes]
-  ),
-
   bicycle: createSettings(
     [cyclingSpeed, useRoads, useHills, avoidBadSurfaces, ...gateSettings],
     [shortest],
     [bicycleType]
   ),
 
-  motorcycle: createSettings(
-    [...commonVehicleProfileNumeric],
-    [...commonVehicleProfileBoolean],
-    [],
-    [speedTypes]
-  ),
+  transit: createSettings([
+    useBus,
+    useRail,
+    useTransfers,
+    modeFactor,
+    useFerry,
+    walkingSpeed,
+    walkwayFactor,
+    stepPenalty,
+    transitStartEndMaxDistance,
+    transitTransferMaxDistance,
+  ]),
 };
 
 export const generalSettings: Record<SettingsProfile, SettingsGroup> & {
   all: { boolean: BooleanSetting[]; numeric: NumericSetting[] };
 } = {
-  truck: createSettings(
-    [...commonGeneralNumeric],
-    [...commonGeneralBoolean, ...hovFlags]
-  ),
-
-  car: createSettings([...commonGeneralNumeric], [...commonGeneralBoolean]),
-
-  bus: createSettings(
-    [...roadUseSettings, useTracks],
-    [...commonGeneralBoolean]
-  ),
-
   pedestrian: createSettings(
     [
       useFerry,
@@ -1174,14 +738,9 @@ export const generalSettings: Record<SettingsProfile, SettingsGroup> & {
     []
   ),
 
-  motor_scooter: createSettings([useFerry, useTracks, servicePenalty], []),
-
   bicycle: createSettings([useFerry, useLivingStreets, ...serviceSettings], []),
 
-  motorcycle: createSettings(
-    [...commonGeneralNumeric, useTrails],
-    [...ignoreFlags, excludeCashOnlyTolls]
-  ),
+  transit: createSettings([], []),
 
   all: {
     boolean: [useGeocoding],

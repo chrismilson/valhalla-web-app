@@ -21,8 +21,8 @@ export const searchParamsSchema = z.object({
   denoise: z.number().optional(),
   style: mapStyleSchema.optional(),
   use_ferry: willingness.optional(),
-  use_highways: willingness.optional(),
-  use_tolls: willingness.optional(),
+  use_bus: willingness.optional(),
+  use_rail: willingness.optional(),
   alternates: z.number().int().min(0).max(5).optional(),
   lang: languageEnum.optional(),
 });

@@ -27,7 +27,9 @@ async function fetchIsochrones() {
   const { geocodeResults, maxRange, interval, denoise, generalize } =
     useIsochronesStore.getState();
   const profile = router.state.location.search.profile;
-  const { settings: rawSettings } = useCommonStore.getState();
+  // Time-dependent isochrones: multimodal needs a departure time to look up
+  // the baked GTFS schedule; other costings ignore it.
+  const { settings: rawSettings, dateTime } = useCommonStore.getState();
 
   const settings = filterProfileSettings(profile || 'bicycle', rawSettings);
   const center = geocodeResults.find((result) => result.selected);
@@ -41,6 +43,7 @@ async function fetchIsochrones() {
     center: center as Center,
     // @ts-expect-error todo: initial settings and filtered settings types mismatch
     settings,
+    dateTime,
     maxRange,
     denoise,
     generalize,

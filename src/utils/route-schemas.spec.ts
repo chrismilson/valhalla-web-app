@@ -5,13 +5,7 @@ describe('route-schemas', () => {
   describe('searchParamsSchema', () => {
     describe('profile field', () => {
       it('should accept valid profile values', () => {
-        const validProfiles = [
-          'auto',
-          'bicycle',
-          'pedestrian',
-          'truck',
-          'motor_scooter',
-        ];
+        const validProfiles = ['bicycle', 'pedestrian', 'transit'];
 
         for (const profile of validProfiles) {
           const result = searchParamsSchema.parse({ profile });
@@ -87,7 +81,7 @@ describe('route-schemas', () => {
     describe('combined params', () => {
       it('should parse complete valid search params', () => {
         const params = {
-          profile: 'auto',
+          profile: 'transit',
           wps: '12.34,56.78',
           range: 30,
           interval: 15,

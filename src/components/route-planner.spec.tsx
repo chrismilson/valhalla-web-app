@@ -68,7 +68,9 @@ vi.mock('./tiles/tiles', () => ({
 vi.mock('./profile-picker', () => ({
   ProfilePicker: vi.fn(({ onProfileChange }) => (
     <div data-testid="mock-profile-picker">
-      <button onClick={() => onProfileChange('car')}>Change to Car</button>
+      <button onClick={() => onProfileChange('transit')}>
+        Change to Transit
+      </button>
     </div>
   )),
 }));
@@ -134,7 +136,7 @@ describe('RoutePlanner', () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     render(<RoutePlanner />);
 
-    await user.click(screen.getByText('Change to Car'));
+    await user.click(screen.getByText('Change to Transit'));
 
     expect(mockNavigate).toHaveBeenCalledWith({
       search: expect.any(Function),
@@ -148,7 +150,7 @@ describe('RoutePlanner', () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     render(<RoutePlanner />);
 
-    await user.click(screen.getByText('Change to Car'));
+    await user.click(screen.getByText('Change to Transit'));
 
     expect(mockRefetchIsochrones).not.toHaveBeenCalled();
 

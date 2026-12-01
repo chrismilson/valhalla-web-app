@@ -1,16 +1,10 @@
 import {
   profileSettings,
   generalSettings,
+  MULTIMODAL_TRANSIT_PARAMS,
 } from '../components/settings-panel/settings-options';
 import type { Profile } from '@/stores/common-store';
 import type { HierarchyLimits, PossibleSettings } from '@/components/types';
-
-// Type guard to check if profile exists in settings objects
-type SettingsProfile = Exclude<Profile, 'auto'>;
-
-function isValidSettingsProfile(profile: Profile): profile is SettingsProfile {
-  return profile !== 'auto';
-}
 
 // Valhalla requires both levels, each with both values. A level with a missing
 // value is treated as exceeding the server maximums.
@@ -32,6 +26,9 @@ export const filterProfileSettings = (
   settings: PossibleSettings
 ) => {
   const filteredSettings: {
+    // For the transit profile this is pre-nested for valhalla's multimodal
+    // costing: { pedestrian: {...}, transit: {...} } — every other profile
+    // sends its options flat, keyed under costing_options[profile].
     costing: Record<
       string,
       | string
@@ -40,6 +37,7 @@ export const filterProfileSettings = (
       | string[]
       | GeoJSON.GeoJSON[]
       | Record<1 | 2, HierarchyLimits>
+      | Record<string, unknown>
       | undefined
     >;
     directions: {
@@ -53,11 +51,6 @@ export const filterProfileSettings = (
       exclude_polygons: settings.exclude_polygons,
     },
   };
-
-  // Skip filtering if profile is 'auto' since it doesn't exist in settings
-  if (!isValidSettingsProfile(profile)) {
-    return filteredSettings;
-  }
 
   for (const setting in settings) {
     // Check if the profile exists in settings_general
@@ -116,6 +109,25 @@ export const filterProfileSettings = (
   // servers that don't allow modifying them.
   if (settings.use_hierarchy_limits) {
     filteredSettings.costing.hierarchy_limits = buildHierarchyLimits(settings);
+  }
+
+  // Multimodal options must be split across valhalla's sub-costings: transit
+  // mode preferences under costing_options.transit, the walking legs under
+  // costing_options.pedestrian. (Verified against valhalla 3.9.3: pedestrian
+  // keys under costing_options.multimodal are silently ignored.)
+  // hierarchy_limits are meaningless for multimodal and dropped entirely.
+  if (profile === 'transit') {
+    const pedestrian: Record<string, unknown> = {};
+    const transit: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(filteredSettings.costing)) {
+      if (key === 'hierarchy_limits') continue;
+      if (MULTIMODAL_TRANSIT_PARAMS.has(key)) {
+        transit[key] = value;
+      } else {
+        pedestrian[key] = value;
+      }
+    }
+    filteredSettings.costing = { pedestrian, transit };
   }
 
   return filteredSettings;

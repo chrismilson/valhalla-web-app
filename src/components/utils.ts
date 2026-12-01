@@ -1,14 +1,9 @@
 import type { Profile } from '@/stores/common-store';
 
 export const VALID_PROFILES: readonly Profile[] = [
-  'auto',
   'bicycle',
   'pedestrian',
-  'car',
-  'truck',
-  'bus',
-  'motor_scooter',
-  'motorcycle',
+  'transit',
 ] as const;
 
 export const isValidProfile = (profile: string): profile is Profile => {

@@ -107,7 +107,7 @@ All build-time, prefixed `VITE_`. Defined in `.env`, typed in `src/vite-env.d.ts
 | `VITE_NOMINATIM_URL`         | Nominatim server for geocoding                                                   |
 | `VITE_TILE_SERVER_URL`       | Raster tile URL template `{z}/{x}/{y}.png`                                       |
 | `VITE_CENTER_COORDS`         | Initial map center `"lat,lng"`                                                   |
-| `VITE_DEFAULT_COSTING_MODEL` | Default profile (auto/bicycle/pedestrian/car/truck/bus/motor_scooter/motorcycle) |
+| `VITE_DEFAULT_COSTING_MODEL` | Default profile (bicycle/pedestrian/transit)                                     |
 | `VITE_CLIENT_ID`             | Sent as `X-Client-Id` on Valhalla requests                                       |
 
 ## Deployment
