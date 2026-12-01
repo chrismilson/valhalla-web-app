@@ -11,6 +11,7 @@ import {
   buildHeightRequest,
   buildDirectionsRequest,
   parseDirectionsGeometry,
+  parseTripModeSegments,
   buildIsochronesRequest,
   makeContours,
   makeLocations,
@@ -383,6 +384,157 @@ describe('valhalla.ts', () => {
           language: 'en-US',
         },
       });
+    });
+  });
+
+  describe('parseTripModeSegments', () => {
+    const makeLeg = (
+      shape: string,
+      maneuvers: {
+        travel_mode: string;
+        begin_shape_index: number;
+        end_shape_index: number;
+      }[]
+    ) => ({ shape, maneuvers });
+
+    it('should split a leg into one segment per travel-mode run', () => {
+      mockDecode.mockReturnValue([
+        [50, 10],
+        [51, 11],
+        [52, 12],
+        [53, 13],
+      ]);
+
+      const result = parseTripModeSegments({
+        trip: {
+          legs: [
+            makeLeg('encoded_shape', [
+              { travel_mode: 'walk', begin_shape_index: 0, end_shape_index: 1 },
+              {
+                travel_mode: 'transit',
+                begin_shape_index: 1,
+                end_shape_index: 2,
+              },
+              { travel_mode: 'walk', begin_shape_index: 2, end_shape_index: 3 },
+            ]),
+          ],
+        },
+      });
+
+      expect(result).toEqual([
+        {
+          travelMode: 'walk',
+          coordinates: [
+            [50, 10],
+            [51, 11],
+          ],
+        },
+        {
+          travelMode: 'transit',
+          coordinates: [
+            [51, 11],
+            [52, 12],
+          ],
+        },
+        {
+          travelMode: 'walk',
+          coordinates: [
+            [52, 12],
+            [53, 13],
+          ],
+        },
+      ]);
+    });
+
+    it('should merge consecutive maneuvers of the same travel mode', () => {
+      mockDecode.mockReturnValue([
+        [50, 10],
+        [51, 11],
+        [52, 12],
+      ]);
+
+      const result = parseTripModeSegments({
+        trip: {
+          legs: [
+            makeLeg('encoded_shape', [
+              {
+                travel_mode: 'drive',
+                begin_shape_index: 0,
+                end_shape_index: 1,
+              },
+              {
+                travel_mode: 'drive',
+                begin_shape_index: 1,
+                end_shape_index: 2,
+              },
+            ]),
+          ],
+        },
+      });
+
+      expect(result).toEqual([
+        {
+          travelMode: 'drive',
+          coordinates: [
+            [50, 10],
+            [51, 11],
+            [52, 12],
+          ],
+        },
+      ]);
+    });
+
+    it('should decode each leg separately', () => {
+      mockDecode
+        .mockReturnValueOnce([[50, 10]])
+        .mockReturnValueOnce([[51, 11]]);
+
+      const result = parseTripModeSegments({
+        trip: {
+          legs: [
+            makeLeg('encoded_shape_1', [
+              {
+                travel_mode: 'drive',
+                begin_shape_index: 0,
+                end_shape_index: 0,
+              },
+            ]),
+            makeLeg('encoded_shape_2', [
+              {
+                travel_mode: 'drive',
+                begin_shape_index: 0,
+                end_shape_index: 0,
+              },
+            ]),
+          ],
+        },
+      });
+
+      expect(mockDecode).toHaveBeenCalledWith('encoded_shape_1', 6);
+      expect(mockDecode).toHaveBeenCalledWith('encoded_shape_2', 6);
+      expect(result).toEqual([
+        { travelMode: 'drive', coordinates: [[50, 10]] },
+        { travelMode: 'drive', coordinates: [[51, 11]] },
+      ]);
+    });
+
+    it('should fall back to drive mode when a leg has no maneuvers', () => {
+      mockDecode.mockReturnValue([[50, 10]]);
+
+      const result = parseTripModeSegments({
+        trip: { legs: [makeLeg('encoded_shape', [])] },
+      });
+
+      expect(result).toEqual([
+        { travelMode: 'drive', coordinates: [[50, 10]] },
+      ]);
+    });
+
+    it('should return no segments for a trip with no legs', () => {
+      const result = parseTripModeSegments({ trip: { legs: [] } });
+
+      expect(mockDecode).not.toHaveBeenCalled();
+      expect(result).toEqual([]);
     });
   });
 

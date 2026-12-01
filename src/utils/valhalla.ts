@@ -136,6 +136,67 @@ export const parseDirectionsGeometry = (data: {
   return coordinates;
 };
 
+export interface TripModeSegment {
+  travelMode: string;
+  coordinates: number[][];
+}
+
+/**
+ * One feature-worth of shape per run of same-travel-mode maneuvers.
+ *
+ * Valhalla already breaks legs at travel-mode changes, but grouping the
+ * maneuvers of each leg by travel_mode keeps this correct even if a leg ever
+ * mixes modes (e.g. a walk to and from a transit platform). Coordinates are
+ * [lat, lng], matching parseDirectionsGeometry.
+ */
+export const parseTripModeSegments = (data: {
+  trip: {
+    legs: {
+      shape: string;
+      maneuvers: {
+        travel_mode: string;
+        begin_shape_index: number;
+        end_shape_index: number;
+      }[];
+    }[];
+  };
+}): TripModeSegment[] => {
+  const segments: TripModeSegment[] = [];
+
+  for (const leg of data.trip.legs) {
+    const shape = decode(leg.shape, 6);
+
+    if (leg.maneuvers.length === 0) {
+      // No mode information — fall back to the plain solid line style.
+      segments.push({ travelMode: 'drive', coordinates: shape });
+      continue;
+    }
+
+    let mode = leg.maneuvers[0]!.travel_mode;
+    let begin = leg.maneuvers[0]!.begin_shape_index;
+    let end = leg.maneuvers[0]!.end_shape_index;
+
+    for (const maneuver of leg.maneuvers.slice(1)) {
+      if (maneuver.travel_mode !== mode) {
+        segments.push({
+          travelMode: mode,
+          coordinates: shape.slice(begin, end + 1),
+        });
+        mode = maneuver.travel_mode;
+        begin = maneuver.begin_shape_index;
+      }
+      end = maneuver.end_shape_index;
+    }
+
+    segments.push({
+      travelMode: mode,
+      coordinates: shape.slice(begin, end + 1),
+    });
+  }
+
+  return segments;
+};
+
 export const buildIsochronesRequest = ({
   profile,
   center,
