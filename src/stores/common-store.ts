@@ -38,9 +38,12 @@ interface CommonActions {
 
 type CommonStore = CommonState & CommonActions;
 
-// Open the left panel by default on non-mobile viewports (Tailwind md breakpoint).
+// The left panel starts closed; it auto-opens only when the initial URL
+// carries a `wps` permalink (a shared trip or isochrone), so that content is
+// visible on load instead of hiding behind a closed sidebar.
 const DEFAULT_PANEL_OPEN =
-  typeof window !== 'undefined' && window.innerWidth >= 768;
+  typeof window !== 'undefined' &&
+  new URLSearchParams(window.location.search).has('wps');
 
 export const useCommonStore = create<CommonStore>()(
   devtools(

@@ -646,9 +646,9 @@ export const mockSearchResponse = {
 };
 
 /**
- * The directions panel auto-opens on desktop viewports. Close it so tests
- * that interact with the floating panel-shortcut buttons (or expect the panel
- * to start closed) behave the same as before that default-open change.
+ * The directions panel auto-opens when the URL carries a `wps` permalink.
+ * Close it so tests that interact with the floating panel-shortcut buttons
+ * (or expect the panel to start closed) behave consistently.
  */
 export async function closeDirectionsPanelIfOpen(page: Page) {
   const closeBtn = page.getByTestId('close-directions-button');
