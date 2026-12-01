@@ -101,14 +101,15 @@ Server-state lives in TanStack Query. The global `QueryClient` (`src/lib/tanstac
 
 All build-time, prefixed `VITE_`. Defined in `.env`, typed in `src/vite-env.d.ts`:
 
-| Var                          | Purpose                                                                          |
-| ---------------------------- | -------------------------------------------------------------------------------- |
-| `VITE_VALHALLA_URL`          | Valhalla server base URL (overridable via UI/localStorage)                       |
-| `VITE_NOMINATIM_URL`         | Nominatim server for geocoding                                                   |
-| `VITE_TILE_SERVER_URL`       | Raster tile URL template `{z}/{x}/{y}.png`                                       |
-| `VITE_CENTER_COORDS`         | Initial map center `"lat,lng"`                                                   |
-| `VITE_DEFAULT_COSTING_MODEL` | Default profile (bicycle/pedestrian/transit)                                     |
-| `VITE_CLIENT_ID`             | Sent as `X-Client-Id` on Valhalla requests                                       |
+| Var                          | Purpose                                                                                                                                                  |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VITE_VALHALLA_URL`          | Valhalla server base URL (overridable via UI/localStorage)                                                                                               |
+| `VITE_PHOTON_URL`            | Photon geocoder base URL (same-origin `/photon` in the cluster deployment)                                                                               |
+| `VITE_TILE_SERVER_URL`       | Raster tile URL template `{z}/{x}/{y}.png`                                                                                                               |
+| `VITE_CENTER_COORDS`         | Initial map center `"lat,lng"`                                                                                                                           |
+| `VITE_DEFAULT_COSTING_MODEL` | Default profile (bicycle/pedestrian/transit)                                                                                                             |
+| `VITE_CLIENT_ID`             | Sent as `X-Client-Id` on Valhalla requests                                                                                                               |
+| `VITE_WEB_SEARCH_URL`        | Optional URL template with a `{query}` placeholder; links reverse-geocoded place names to a web search (map click popup, Place tab). Unset = plain text. |
 
 ## Deployment
 
