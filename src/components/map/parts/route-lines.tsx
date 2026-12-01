@@ -52,34 +52,29 @@ const LINE_OPACITY: ExpressionSpecification = [
   1,
   0.5,
 ];
-// Patterned styles thicken with zoom (dash lengths are multiples of the line
-// width, so they scale with it automatically).
-const PATTERN_WIDTH: ExpressionSpecification = [
+// Line widths scale with zoom (dash lengths are multiples of the line width,
+// so they scale with it automatically).
+const zoomWidth = (
+  atZoom10: number,
+  atZoom16: number
+): ExpressionSpecification => [
   'interpolate',
   ['linear'],
   ['zoom'],
   10,
-  4,
+  atZoom10,
   16,
-  8,
-];
-const CORE_WIDTH: ExpressionSpecification = [
-  'interpolate',
-  ['linear'],
-  ['zoom'],
-  10,
-  1.5,
-  16,
-  3,
+  atZoom16,
 ];
 
 const OUTLINE_LAYER: LineLayerSpecification = {
   id: 'routes-outline',
   type: 'line',
   source: 'routes',
+  layout: { 'line-cap': 'round', 'line-join': 'round' },
   paint: {
     'line-color': '#FFF',
-    'line-width': 10,
+    'line-width': zoomWidth(5, 10),
     'line-opacity': 1,
   },
 };
@@ -94,9 +89,10 @@ const SOLID_LINE_LAYER: LineLayerSpecification = {
     '!',
     ['in', ['get', 'travelMode'], ['literal', ['walk', 'transit', 'bicycle']]],
   ],
+  layout: { 'line-cap': 'butt', 'line-join': 'round' },
   paint: {
     'line-color': ['get', 'color'],
-    'line-width': 5,
+    'line-width': zoomWidth(2.5, 5),
     'line-opacity': LINE_OPACITY,
   },
 };
@@ -107,54 +103,70 @@ const WALK_LAYER: LineLayerSpecification = {
   source: 'routes',
   // Walking: a line of round dots.
   filter: ['==', ['get', 'travelMode'], 'walk'],
-  layout: { 'line-cap': 'round' },
+  layout: { 'line-cap': 'round', 'line-join': 'round' },
   paint: {
     'line-color': ['get', 'color'],
-    'line-width': 5,
+    'line-width': zoomWidth(3.5, 7),
     'line-opacity': LINE_OPACITY,
     'line-dasharray': [0.1, 1.8],
   },
 };
 
-const TRANSIT_BED_LAYER: LineLayerSpecification = {
-  id: 'routes-transit-bed',
+const TRANSIT_LAYER: LineLayerSpecification = {
+  id: 'routes-transit',
   type: 'line',
   source: 'routes',
-  // Transit: railway style — a wide dashed "sleepers" bed with solid white
-  // rails on top.
+  // Transit: railway style — solid bed, white rails on top, then dashed
+  // ties over the rails (wider than the bed, like sleepers).
   filter: ['==', ['get', 'travelMode'], 'transit'],
+  layout: { 'line-cap': 'butt', 'line-join': 'round' },
   paint: {
     'line-color': ['get', 'color'],
-    'line-width': PATTERN_WIDTH,
+    'line-width': zoomWidth(3.25, 6.5),
     'line-opacity': LINE_OPACITY,
-    'line-dasharray': [1, 3],
   },
 };
 
-const TRANSIT_RAILS_LAYER: LineLayerSpecification = {
-  id: 'routes-transit-rails',
+const TRANSIT_CORE_LAYER: LineLayerSpecification = {
+  id: 'routes-transit-core',
   type: 'line',
   source: 'routes',
   filter: ['==', ['get', 'travelMode'], 'transit'],
+  layout: { 'line-cap': 'butt', 'line-join': 'round' },
   paint: {
     'line-color': '#FFF',
-    'line-width': CORE_WIDTH,
+    'line-width': zoomWidth(0.75, 1.5),
     'line-opacity': LINE_OPACITY,
   },
 };
 
-const BICYCLE_BED_LAYER: LineLayerSpecification = {
-  id: 'routes-bicycle-bed',
+const TRANSIT_OVERLAY_LAYER: LineLayerSpecification = {
+  id: 'routes-transit-overlay',
   type: 'line',
   source: 'routes',
-  // Cycling: tyre-tread style — chunky dashed blocks with a white groove
-  // running through them.
-  filter: ['==', ['get', 'travelMode'], 'bicycle'],
+  filter: ['==', ['get', 'travelMode'], 'transit'],
+  layout: { 'line-cap': 'butt', 'line-join': 'round' },
   paint: {
     'line-color': ['get', 'color'],
-    'line-width': PATTERN_WIDTH,
+    'line-width': zoomWidth(5, 10),
     'line-opacity': LINE_OPACITY,
-    'line-dasharray': [1.5, 1],
+    'line-dasharray': [0.3, 1.4],
+  },
+};
+
+const BICYCLE_LAYER: LineLayerSpecification = {
+  id: 'routes-bicycle',
+  type: 'line',
+  source: 'routes',
+  // Cycling: tyre-tread style — chunky dashed blocks with a thin white
+  // groove running through them.
+  filter: ['==', ['get', 'travelMode'], 'bicycle'],
+  layout: { 'line-cap': 'butt', 'line-join': 'round' },
+  paint: {
+    'line-color': ['get', 'color'],
+    'line-width': zoomWidth(2.75, 5.5),
+    'line-opacity': LINE_OPACITY,
+    'line-dasharray': [2, 0.5],
   },
 };
 
@@ -163,9 +175,10 @@ const BICYCLE_CORE_LAYER: LineLayerSpecification = {
   type: 'line',
   source: 'routes',
   filter: ['==', ['get', 'travelMode'], 'bicycle'],
+  layout: { 'line-cap': 'butt', 'line-join': 'round' },
   paint: {
     'line-color': '#FFF',
-    'line-width': CORE_WIDTH,
+    'line-width': zoomWidth(0.25, 0.5),
     'line-opacity': LINE_OPACITY,
   },
 };
@@ -188,9 +201,10 @@ const ROUTE_LAYERS: LineLayerSpecification[] = [
   OUTLINE_LAYER,
   SOLID_LINE_LAYER,
   WALK_LAYER,
-  TRANSIT_BED_LAYER,
-  TRANSIT_RAILS_LAYER,
-  BICYCLE_BED_LAYER,
+  TRANSIT_LAYER,
+  TRANSIT_CORE_LAYER,
+  TRANSIT_OVERLAY_LAYER,
+  BICYCLE_LAYER,
   BICYCLE_CORE_LAYER,
   HIT_TARGET_LAYER,
 ];

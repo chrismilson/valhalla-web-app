@@ -143,9 +143,10 @@ describe('RouteLines', () => {
       'routes-outline',
       'routes-line',
       'routes-walk',
-      'routes-transit-bed',
-      'routes-transit-rails',
-      'routes-bicycle-bed',
+      'routes-transit',
+      'routes-transit-core',
+      'routes-transit-overlay',
+      'routes-bicycle',
       'routes-bicycle-core',
       'routes-hit-target',
     ]);
@@ -163,7 +164,11 @@ describe('RouteLines', () => {
       expect.objectContaining({
         id: 'routes-outline',
         type: 'line',
-        paint: { 'line-color': '#FFF', 'line-width': 10, 'line-opacity': 1 },
+        paint: {
+          'line-color': '#FFF',
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10, 5, 16, 10],
+          'line-opacity': 1,
+        },
       })
     );
   });
@@ -182,7 +187,7 @@ describe('RouteLines', () => {
         type: 'line',
         paint: {
           'line-color': ['get', 'color'],
-          'line-width': 5,
+          'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2.5, 16, 5],
           'line-opacity': ['case', ['get', 'isActive'], 1, 0.5],
         },
       })
@@ -332,14 +337,14 @@ describe('RouteLines', () => {
       expect.objectContaining({
         id: 'routes-walk',
         type: 'line',
-        layout: { 'line-cap': 'round' },
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
         filter: ['==', ['get', 'travelMode'], 'walk'],
         paint: expect.objectContaining({ 'line-dasharray': [0.1, 1.8] }),
       })
     );
   });
 
-  it('should style transit as rails over a sleepers bed', () => {
+  it('should style transit as rails with dashed ties over a solid bed', () => {
     mockUseDirectionsStore.mockImplementation((selector) => {
       const state = createMockState();
       return selector(state);
@@ -349,16 +354,23 @@ describe('RouteLines', () => {
 
     expect(mockLayer).toHaveBeenCalledWith(
       expect.objectContaining({
-        id: 'routes-transit-bed',
+        id: 'routes-transit',
         filter: ['==', ['get', 'travelMode'], 'transit'],
-        paint: expect.objectContaining({ 'line-dasharray': [1, 3] }),
+        paint: expect.objectContaining({ 'line-color': ['get', 'color'] }),
       })
     );
     expect(mockLayer).toHaveBeenCalledWith(
       expect.objectContaining({
-        id: 'routes-transit-rails',
+        id: 'routes-transit-core',
         filter: ['==', ['get', 'travelMode'], 'transit'],
         paint: expect.objectContaining({ 'line-color': '#FFF' }),
+      })
+    );
+    expect(mockLayer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'routes-transit-overlay',
+        filter: ['==', ['get', 'travelMode'], 'transit'],
+        paint: expect.objectContaining({ 'line-dasharray': [0.3, 1.4] }),
       })
     );
   });
@@ -373,9 +385,9 @@ describe('RouteLines', () => {
 
     expect(mockLayer).toHaveBeenCalledWith(
       expect.objectContaining({
-        id: 'routes-bicycle-bed',
+        id: 'routes-bicycle',
         filter: ['==', ['get', 'travelMode'], 'bicycle'],
-        paint: expect.objectContaining({ 'line-dasharray': [1.5, 1] }),
+        paint: expect.objectContaining({ 'line-dasharray': [2, 0.5] }),
       })
     );
     expect(mockLayer).toHaveBeenCalledWith(
