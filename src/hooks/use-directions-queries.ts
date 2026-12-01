@@ -13,6 +13,11 @@ import {
   showValhallaWarnings,
   getValhallaHeaders,
 } from '@/utils/valhalla';
+import {
+  TRANSIT_ROUTE_VARIANTS,
+  mergeTransitVariantOutcomes,
+  type TransitVariantOutcome,
+} from '@/utils/transit-route-variants';
 import { forward_geocode, parseGeocodeResponse } from '@/utils/photon';
 import { filterProfileSettings } from '@/utils/filter-profile-settings';
 import { getDirectionsLanguage } from '@/utils/directions-language';
@@ -22,6 +27,109 @@ import { router } from '@/routes';
 
 const getActiveWaypoints = (waypoints: Waypoint[]): ActiveWaypoint[] =>
   waypoints.flatMap((wp) => wp.geocodeResults.filter((r) => r.selected));
+
+const requestRoute = async (
+  jsonRequest: unknown
+): Promise<ValhallaRouteResponse> => {
+  const params = new URLSearchParams({
+    json: JSON.stringify(jsonRequest),
+  });
+
+  const response = await fetch(`${getValhallaUrl()}/route?${params}`, {
+    headers: getValhallaHeaders(),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    let errorMsg = errorData.error || 'Could not fetch resource';
+
+    // Append context for route-specific error
+    if (errorData.error_code === 154) {
+      errorMsg += ` for route.`;
+    }
+
+    throw new Error(errorMsg);
+  }
+
+  return response.json();
+};
+
+const parseRouteGeometry = (
+  routeResponse: ValhallaRouteResponse
+): ParsedDirectionsGeometry => {
+  const data = routeResponse as ParsedDirectionsGeometry;
+
+  // Parse geometry for main route
+  data.decodedGeometry = parseDirectionsGeometry(data);
+
+  // Parse geometry for alternates
+  data.alternates?.forEach((alternate, i) => {
+    if (alternate) {
+      (data.alternates![i] as ParsedDirectionsGeometry).decodedGeometry =
+        parseDirectionsGeometry(alternate);
+    }
+  });
+
+  return data;
+};
+
+async function fetchTransitDirections({
+  activeWaypoints,
+  settings,
+  dateTime,
+  language,
+}: {
+  activeWaypoints: ActiveWaypoint[];
+  settings: ReturnType<typeof filterProfileSettings>;
+  dateTime: { type: number; value: string };
+  language: string;
+}) {
+  // Valhalla ignores `alternates` for multimodal (time-dependent searches get
+  // no alternates), so route options come from the fan-out below instead.
+  const variantOutcomes = await Promise.all(
+    TRANSIT_ROUTE_VARIANTS.map(
+      async (variant): Promise<TransitVariantOutcome> => {
+        const valhallaRequest = buildDirectionsRequest({
+          profile: 'transit',
+          activeWaypoints,
+          // @ts-expect-error todo: initial settings and filtered settings types mismatch
+          settings,
+          dateTime,
+          language,
+          costingOverrides: variant.overrides,
+          requestId: variant.id,
+        });
+        // One itinerary per variant. Valhalla ignores `alternates` on multimodal
+        // requests today; this keeps the fan-out one-response-per-variant if
+        // that ever changes.
+        valhallaRequest.json.alternates = 0;
+
+        try {
+          const routeResponse = await requestRoute(valhallaRequest.json);
+          return { variant, response: parseRouteGeometry(routeResponse) };
+        } catch (variantError) {
+          // A biased variant can be unsatisfiable (e.g. "Prefer trains" where
+          // only buses run) — it just drops out of the offered options.
+          console.info(
+            `Transit route option "${variant.label}" unavailable:`,
+            variantError
+          );
+          return {
+            variant,
+            error:
+              variantError instanceof Error
+                ? variantError
+                : new Error(String(variantError)),
+          };
+        }
+      }
+    )
+  );
+
+  const merged = mergeTransitVariantOutcomes(variantOutcomes);
+  showValhallaWarnings(merged.trip.warnings);
+  return merged;
+}
 
 async function fetchDirections() {
   const waypoints = useDirectionsStore.getState().waypoints;
@@ -36,6 +144,15 @@ async function fetchDirections() {
   const settings = filterProfileSettings(profile || 'bicycle', rawSettings);
   const language = getDirectionsLanguage();
 
+  if (profile === 'transit') {
+    return fetchTransitDirections({
+      activeWaypoints,
+      settings,
+      dateTime,
+      language,
+    });
+  }
+
   const valhallaRequest = buildDirectionsRequest({
     profile: profile || 'bicycle',
     activeWaypoints,
@@ -44,43 +161,13 @@ async function fetchDirections() {
     dateTime,
     language,
   });
-  const params = new URLSearchParams({
-    json: JSON.stringify(valhallaRequest.json),
-  });
 
-  const response = await fetch(`${getValhallaUrl()}/route?${params}`, {
-    headers: getValhallaHeaders(),
-  });
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    let error_msg = errorData.error || 'Could not fetch resource';
-
-    // Append context for route-specific error
-    if (errorData.error_code === 154) {
-      error_msg += ` for route.`;
-    }
-
-    throw new Error(error_msg);
-  }
-
-  const data: ValhallaRouteResponse = await response.json();
-
-  // Parse geometry for main route
-  (data as ParsedDirectionsGeometry).decodedGeometry =
-    parseDirectionsGeometry(data);
-
-  // Parse geometry for alternates
-  data.alternates?.forEach((alternate, i) => {
-    if (alternate) {
-      (data.alternates![i] as ParsedDirectionsGeometry).decodedGeometry =
-        parseDirectionsGeometry(alternate);
-    }
-  });
+  const routeResponse = await requestRoute(valhallaRequest.json);
+  const data = parseRouteGeometry(routeResponse);
 
   showValhallaWarnings(data.trip.warnings);
 
-  return data as ParsedDirectionsGeometry;
+  return data;
 }
 
 export function useDirectionsQuery() {

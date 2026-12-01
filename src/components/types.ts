@@ -191,7 +191,9 @@ export interface ValhallaWarning {
 }
 
 export interface ValhallaRouteResponse {
-  id: 'valhalla_directions';
+  // Valhalla echoes the request's id back; transit route variants send
+  // per-variant ids, so this is not the single literal it once was.
+  id: string;
   trip: Trip;
   alternates?: ValhallaRouteResponse[];
 }

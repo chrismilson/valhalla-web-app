@@ -210,6 +210,39 @@ describe('valhalla.ts', () => {
       });
     });
 
+    it('should merge transit variant overrides into the nested multimodal options', () => {
+      const profile: Profile = 'transit';
+      const transitSettings = {
+        costing: {
+          pedestrian: { use_ferry: 0.5, walking_speed: 5.1 },
+          transit: { use_bus: 0.5, use_rail: 0.5, use_transfers: 0.5 },
+        },
+        directions: {
+          alternates: 0,
+          exclude_polygons: [],
+        },
+      } as unknown as Settings;
+
+      const result = buildDirectionsRequest({
+        profile,
+        activeWaypoints: mockActiveWaypoints,
+        settings: transitSettings,
+        dateTime: mockDateTime,
+        language: 'en-US',
+        costingOverrides: {
+          transit: { use_rail: 1, use_bus: 0.25 },
+          pedestrian: { mode_factor: 4 },
+        },
+        requestId: 'valhalla_directions_transit_trains',
+      });
+
+      expect(result.json.costing_options).toEqual({
+        pedestrian: { use_ferry: 0.5, walking_speed: 5.1, mode_factor: 4 },
+        transit: { use_bus: 0.25, use_rail: 1, use_transfers: 0.5 },
+      });
+      expect(result.json.id).toBe('valhalla_directions_transit_trains');
+    });
+
     it('should create a directions request with bicycle profile', () => {
       const profile: Profile = 'bicycle';
 

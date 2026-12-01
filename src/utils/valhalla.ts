@@ -57,21 +57,45 @@ export const buildDirectionsRequest = ({
   settings,
   dateTime,
   language,
+  costingOverrides,
+  requestId,
 }: {
   profile: Profile;
   activeWaypoints: ActiveWaypoints;
   settings: Settings;
   dateTime: { type: number; value: string };
   language: string;
+  /** Costing values merged over the (pre-nested) multimodal options; only
+   * meaningful for the transit profile. Used by the transit route variants. */
+  costingOverrides?: {
+    transit?: Record<string, number>;
+    pedestrian?: Record<string, number>;
+  };
+  /** Overrides the request id valhalla echoes back (transit route variants). */
+  requestId?: string;
 }) => {
   const valhalla_profile = valhallaCosting(profile);
 
   // filterProfileSettings pre-nests the options for the multimodal profile
   // (pedestrian/transit sub-costings); other profiles are flat and go under
-  // their own costing key.
+  // their own costing key. Variant overrides merge on top of the nested
+  // sub-costings (a variant only pins the knobs that make it distinct).
+  const nestedCosting = settings.costing as {
+    pedestrian?: Record<string, unknown>;
+    transit?: Record<string, unknown>;
+  };
   const costing_options =
     valhalla_profile === 'multimodal'
-      ? (settings.costing as Record<string, unknown>)
+      ? {
+          pedestrian: {
+            ...nestedCosting.pedestrian,
+            ...costingOverrides?.pedestrian,
+          },
+          transit: {
+            ...nestedCosting.transit,
+            ...costingOverrides?.transit,
+          },
+        }
       : { [valhalla_profile]: { ...settings.costing } };
 
   const req = {
@@ -83,7 +107,7 @@ export const buildDirectionsRequest = ({
       units: 'kilometers',
       elevation_interval: 30,
       alternates: settings.directions.alternates,
-      id: 'valhalla_directions',
+      id: requestId ?? 'valhalla_directions',
       language,
     },
   };

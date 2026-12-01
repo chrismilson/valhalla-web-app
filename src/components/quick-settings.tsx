@@ -2,8 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import {
   Star,
-  Bus,
-  TrainFront,
   Ship,
   Settings,
   SlidersHorizontal,
@@ -88,8 +86,6 @@ const tristateOptions = (Base: LucideIcon): IconEnumOption[] => [
   },
 ];
 
-const BUS_OPTIONS = tristateOptions(Bus);
-const RAIL_OPTIONS = tristateOptions(TrainFront);
 const FERRY_OPTIONS = tristateOptions(Ship);
 
 const willingnessToOption = (value: number): string => {
@@ -116,7 +112,6 @@ export const QuickSettings = ({
 }: QuickSettingsProps) => {
   const search = useSearch({ from: '/$activeTab' });
   const navigate = useNavigate({ from: '/$activeTab' });
-  const { profile } = search;
   const settings = useCommonStore((state) => state.settings);
   const updateSettings = useCommonStore((state) => state.updateSettings);
   const dateTime = useCommonStore((state) => state.dateTime);
@@ -136,8 +131,6 @@ export const QuickSettings = ({
     return getDirectionsLanguage();
   });
 
-  const isTransit = profile === 'transit';
-
   // Hydrate store from URL on mount (URL wins when present).
   const urlSettingsHydrated = useRef(false);
   useEffect(() => {
@@ -146,12 +139,6 @@ export const QuickSettings = ({
 
     if (search.use_ferry !== undefined) {
       updateSettings('use_ferry', search.use_ferry);
-    }
-    if (search.use_bus !== undefined) {
-      updateSettings('use_bus', search.use_bus);
-    }
-    if (search.use_rail !== undefined) {
-      updateSettings('use_rail', search.use_rail);
     }
     if (search.alternates !== undefined) {
       updateSettings('alternates', search.alternates);
@@ -171,14 +158,6 @@ export const QuickSettings = ({
           settings.use_ferry === settingsInit.use_ferry
             ? undefined
             : (settings.use_ferry as number),
-        use_bus:
-          settings.use_bus === settingsInit.use_bus
-            ? undefined
-            : (settings.use_bus as number),
-        use_rail:
-          settings.use_rail === settingsInit.use_rail
-            ? undefined
-            : (settings.use_rail as number),
         alternates:
           settings.alternates === settingsInit.alternates
             ? undefined
@@ -188,14 +167,7 @@ export const QuickSettings = ({
       hash: true,
       replace: true,
     });
-  }, [
-    settings.use_ferry,
-    settings.use_bus,
-    settings.use_rail,
-    settings.alternates,
-    language,
-    navigate,
-  ]);
+  }, [settings.use_ferry, settings.alternates, language, navigate]);
 
   const refetchAll = useCallback(() => {
     refetchDirections();
@@ -242,33 +214,6 @@ export const QuickSettings = ({
       >
         <div className="space-y-1.25">
           <div className="flex flex-wrap items-center gap-2 py-1">
-            {isTransit && (
-              <>
-                <IconEnumButton
-                  id="use_bus"
-                  label="Buses"
-                  value={willingnessToOption(settings.use_bus as number)}
-                  options={BUS_OPTIONS}
-                  fallbackOption={customOption(Bus, settings.use_bus as number)}
-                  onValueChange={(value) =>
-                    handleSettingChange('use_bus', optionToWillingness(value))
-                  }
-                />
-                <IconEnumButton
-                  id="use_rail"
-                  label="Trains, metro and light rail"
-                  value={willingnessToOption(settings.use_rail as number)}
-                  options={RAIL_OPTIONS}
-                  fallbackOption={customOption(
-                    TrainFront,
-                    settings.use_rail as number
-                  )}
-                  onValueChange={(value) =>
-                    handleSettingChange('use_rail', optionToWillingness(value))
-                  }
-                />
-              </>
-            )}
             <IconEnumButton
               id="use_ferry"
               label="Use ferries"

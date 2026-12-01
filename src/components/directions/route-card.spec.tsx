@@ -134,6 +134,26 @@ describe('RouteCard', () => {
     expect(screen.getByText('Summary: Alternate Route #1')).toBeInTheDocument();
   });
 
+  it('should render the transit variant label as the title', () => {
+    const data = createMockData({
+      id: 'valhalla_directions_transit_trains',
+    });
+    render(
+      <RouteCard data={data} index={1} isActive={false} onSelect={vi.fn()} />
+    );
+
+    expect(screen.getByText('Summary: Prefer trains')).toBeInTheDocument();
+  });
+
+  it('should fall back to Main Route for ids that are not transit variants', () => {
+    const data = createMockData({ id: 'valhalla_directions' });
+    render(
+      <RouteCard data={data} index={0} isActive={true} onSelect={vi.fn()} />
+    );
+
+    expect(screen.getByText('Summary: Main Route')).toBeInTheDocument();
+  });
+
   it('should render Show Maneuvers button', () => {
     const data = createMockData();
     render(

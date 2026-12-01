@@ -46,8 +46,6 @@ const activeTabRoute = createRoute({
         'profile',
         'style',
         'use_ferry',
-        'use_bus',
-        'use_rail',
         'alternates',
         'lang',
       ]),

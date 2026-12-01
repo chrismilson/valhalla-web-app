@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 
 import { downloadFile } from '@/utils/download-file';
+import { transitRouteLabel } from '@/utils/transit-route-variants';
 import { Summary } from './summary';
 import { Maneuvers } from './maneuvers';
 import { Button } from '@/components/ui/button';
@@ -83,7 +84,10 @@ export const RouteCard = ({
         }}
       >
         <Summary
-          title={`${index === 0 ? 'Main Route' : 'Alternate Route #' + index}`}
+          title={
+            transitRouteLabel(data.id) ??
+            (index === 0 ? 'Main Route' : `Alternate Route #${index}`)
+          }
           summary={data.trip.summary}
           index={index}
           routeCoordinates={data.decodedGeometry ?? []}
