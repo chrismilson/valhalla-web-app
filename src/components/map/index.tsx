@@ -49,6 +49,7 @@ import { HeightgraphHoverMarker } from './parts/heightgraph-hover-marker';
 import { BrandLogos } from './parts/brand-logos';
 import { MapInfoPopup } from './parts/map-info-popup';
 import { SearchThisArea } from './parts/search-this-area';
+import { MapSearch } from './parts/map-search';
 import { MapContextMenu } from './parts/map-context-menu';
 import { RouteHoverPopup } from './parts/route-hover-popup';
 import { TilesInfoPopup } from './parts/tiles-info-popup';
@@ -74,6 +75,7 @@ import { useCommonStore } from '@/stores/common-store';
 import { useDirectionsStore } from '@/stores/directions-store';
 import { useIsochronesStore } from '@/stores/isochrones-store';
 import { useSearchAreaStore } from '@/stores/search-area-store';
+import { useMapSearchStore } from '@/stores/map-search-store';
 import {
   useDirectionsQuery,
   useSetWaypointFromCoords,
@@ -88,7 +90,9 @@ interface MarkerData {
   id: string;
   lng: number;
   lat: number;
-  type: 'waypoint' | 'isocenter' | 'candidate';
+  type: 'waypoint' | 'isocenter' | 'candidate' | 'search';
+  /** Which feature a candidate belongs to (the tab pickers vs the search tool). */
+  source?: 'search';
   index?: number;
   title?: string;
   color?: MarkerColor;
@@ -431,6 +435,10 @@ export const MapComponent = () => {
   // The search-area button is only ever shown for the current last query,
   // so taking it down on candidate selection means clearing that query.
   const lastSearchAreaQuery = useSearchAreaStore((state) => state.lastQuery);
+  const searchGeocodeResults = useMapSearchStore(
+    (state) => state.geocodeResults
+  );
+  const updateSearchInput = useMapSearchStore((state) => state.updateTextInput);
   const markers = useMemo(() => {
     const newMarkers: MarkerData[] = [];
 
@@ -524,8 +532,38 @@ export const MapComponent = () => {
       });
     }
 
+    // Map-search tool results: shown on every tab, independent of the
+    // active picker. The selected result pins the place the map last flew
+    // to; unselected ones stay visible as candidates, mirroring the
+    // waypoint/isochrone pickers. Never draggable, and excluded from
+    // fitBounds (search flies with its own flyTo).
+    searchGeocodeResults.forEach((address) => {
+      if (!address.displaylnglat) return;
+      if (address.selected) {
+        newMarkers.push({
+          id: 'search-result',
+          lng: address.displaylnglat[0],
+          lat: address.displaylnglat[1],
+          type: 'search',
+          title: address.title,
+          color: 'blue',
+        });
+      } else {
+        newMarkers.push({
+          id: `candidate-search-${address.addressindex}`,
+          lng: address.displaylnglat[0],
+          lat: address.displaylnglat[1],
+          type: 'candidate',
+          source: 'search',
+          addressindex: address.addressindex,
+          title: address.title,
+          color: 'blue',
+        });
+      }
+    });
+
     return newMarkers;
-  }, [waypoints, geocodeResults, activeTab]);
+  }, [waypoints, geocodeResults, activeTab, searchGeocodeResults]);
 
   // Clicking a candidate marker selects that geocode result, mirroring what
   // picking the same entry in the search dropdown does.
@@ -533,7 +571,17 @@ export const MapComponent = () => {
     (candidate: MarkerData) => {
       if (candidate.type !== 'candidate') return;
 
-      if (activeTab === 'directions') {
+      if (candidate.source === 'search') {
+        // Search-tool candidates are tab-independent: selecting one pins it
+        // and flies to it, mirroring picking it in the search dropdown.
+        updateSearchInput({
+          userInput: candidate.title ?? '',
+          addressIndex: candidate.addressindex,
+        });
+        mapRef.current?.flyTo({
+          center: [candidate.lng, candidate.lat],
+        });
+      } else if (activeTab === 'directions') {
         updateDirectionsInput({
           inputValue: candidate.title ?? '',
           index: candidate.index ?? 0,
@@ -555,6 +603,7 @@ export const MapComponent = () => {
       activeTab,
       updateDirectionsInput,
       updateIsochroneInput,
+      updateSearchInput,
       refetchDirections,
       refetchIsochrones,
       clearSearchAreaQuery,
@@ -1031,7 +1080,7 @@ export const MapComponent = () => {
             key={marker.id}
             longitude={marker.lng}
             latitude={marker.lat}
-            draggable={marker.type !== 'candidate'}
+            draggable={marker.type !== 'candidate' && marker.type !== 'search'}
             onDragStart={() => {
               isDraggingMarkerRef.current = true;
               setRouteHoverPopup(null);
@@ -1162,6 +1211,7 @@ export const MapComponent = () => {
         className="absolute top-4 left-4 z-10 flex flex-col gap-2"
         aria-label="Panel shortcuts"
       >
+        <MapSearch />
         <ToolButton
           title="Directions"
           icon={

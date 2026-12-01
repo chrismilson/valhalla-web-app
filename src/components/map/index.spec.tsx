@@ -21,6 +21,7 @@ const mockMapRef = vi.hoisted(() => ({
   getCenter: vi.fn(() => ({ lng: 13.4, lat: 52.5 })),
   getZoom: vi.fn(() => 10),
   fitBounds: vi.fn(),
+  flyTo: vi.fn(),
   getMap: vi.fn(() => ({
     getCanvas: vi.fn(() => ({ style: { cursor: '' } })),
     queryRenderedFeatures: mockQueryRenderedFeatures,
@@ -182,6 +183,15 @@ vi.mock('@/stores/isochrones-store', () => ({
   useIsochronesStore: vi.fn((selector) => selector(mockIsochronesState)),
 }));
 
+const mockMapSearchState = vi.hoisted(() => ({
+  geocodeResults: [] as unknown[],
+  updateTextInput: vi.fn(),
+}));
+
+vi.mock('@/stores/map-search-store', () => ({
+  useMapSearchStore: vi.fn((selector) => selector(mockMapSearchState)),
+}));
+
 const mockDirectionsRefetch = vi.hoisted(() => vi.fn());
 const mockIsochronesRefetch = vi.hoisted(() => vi.fn());
 
@@ -270,6 +280,10 @@ vi.mock('./parts/tool-button', () => ({
   ),
 }));
 
+vi.mock('./parts/map-search', () => ({
+  MapSearch: vi.fn(() => <div data-testid="map-search">Map Search</div>),
+}));
+
 vi.mock('./parts/map-info-popup', () => ({
   MapInfoPopup: vi.fn(({ onClose }) => (
     <div data-testid="map-info-popup">
@@ -330,6 +344,7 @@ describe('MapComponent', () => {
     );
     mockCommonState.coordinates = [];
     mockIsochronesState.geocodeResults = [];
+    mockMapSearchState.geocodeResults = [];
   });
 
   afterEach(() => {
@@ -1094,6 +1109,95 @@ describe('MapComponent', () => {
       } finally {
         mockUseParams.mockReturnValue({ activeTab: 'directions' });
       }
+    });
+  });
+
+  describe('map search tool', () => {
+    const searchResult = (overrides: Record<string, unknown> = {}) => ({
+      title: 'Search result',
+      displaylnglat: [13.4, 52.5] as [number, number],
+      key: 0,
+      addressindex: 0,
+      ...overrides,
+    });
+
+    it('should render search-tool results as candidate markers on the directions tab', () => {
+      mockMapSearchState.geocodeResults = [
+        searchResult({
+          title: 'Search candidate',
+          addressindex: 1,
+          displaylnglat: [13.3, 52.4],
+        }),
+      ];
+
+      render(<MapComponent />);
+
+      const markers = screen.getAllByTestId('marker');
+      expect(markers).toHaveLength(1);
+      expect(markers[0]).toHaveAttribute('data-lng', '13.3');
+      // Unselected results render as candidates.
+      expect(markers[0]!.querySelector('[data-candidate]')).not.toBeNull();
+    });
+
+    it('should render search-tool results on the isochrones tab too', () => {
+      mockMapSearchState.geocodeResults = [
+        searchResult({ displaylnglat: [13.6, 52.7] }),
+      ];
+
+      try {
+        mockUseParams.mockReturnValue({ activeTab: 'isochrones' });
+        render(<MapComponent />);
+
+        const markers = screen.getAllByTestId('marker');
+        expect(markers).toHaveLength(1);
+        expect(markers[0]).toHaveAttribute('data-lng', '13.6');
+      } finally {
+        mockUseParams.mockReturnValue({ activeTab: 'directions' });
+      }
+    });
+
+    it('should render the selected search result as a solid marker', () => {
+      mockMapSearchState.geocodeResults = [
+        searchResult({ title: 'Pinned place', selected: true }),
+        searchResult({
+          title: 'Still a candidate',
+          addressindex: 1,
+          displaylnglat: [13.5, 52.6],
+        }),
+      ];
+
+      render(<MapComponent />);
+
+      const markers = screen.getAllByTestId('marker');
+      expect(markers).toHaveLength(2);
+      expect(markers[0]).toHaveAttribute('data-lng', '13.4');
+      expect(markers[0]!.querySelector('[data-candidate]')).toBeNull();
+      expect(markers[1]!.querySelector('[data-candidate]')).not.toBeNull();
+    });
+
+    it('should select a search candidate when its marker is clicked and fly to it', async () => {
+      mockMapSearchState.geocodeResults = [
+        searchResult({
+          title: 'Search candidate',
+          addressindex: 1,
+          displaylnglat: [13.3, 52.4],
+        }),
+      ];
+
+      render(<MapComponent />);
+
+      await userEvent.setup().click(screen.getByLabelText('Map marker'));
+
+      expect(mockMapSearchState.updateTextInput).toHaveBeenCalledWith({
+        userInput: 'Search candidate',
+        addressIndex: 1,
+      });
+      expect(mockMapRef.flyTo).toHaveBeenCalledWith({
+        center: [13.3, 52.4],
+      });
+      // Search selection never touches the tab queries.
+      expect(mockDirectionsRefetch).not.toHaveBeenCalled();
+      expect(mockIsochronesRefetch).not.toHaveBeenCalled();
     });
   });
 
