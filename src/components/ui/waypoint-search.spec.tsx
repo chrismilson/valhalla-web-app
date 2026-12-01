@@ -1,5 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import {
+  render,
+  screen,
+  waitFor,
+  fireEvent,
+  act,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { WaypointSearch } from './waypoint-search';
 
@@ -11,6 +17,24 @@ const mocks = vi.hoisted(() => ({
   settings: { use_geocoding: false },
 }));
 
+// Mock map for the "search this area" behavior: a controllable distance
+// from the last query center (meters) and a fixed 1000 m viewport diagonal
+// (→ 500 m show-button threshold).
+const mapMocks = vi.hoisted(() => {
+  const moveEndHandlers: Array<() => void> = [];
+  return {
+    centerDistance: vi.fn(() => 0),
+    moveEndHandlers,
+    on: vi.fn((event: string, cb: () => void) => {
+      if (event === 'moveend') moveEndHandlers.push(cb);
+    }),
+    off: vi.fn((event: string, cb: () => void) => {
+      const index = moveEndHandlers.indexOf(cb);
+      if (index >= 0) moveEndHandlers.splice(index, 1);
+    }),
+  };
+});
+
 const mockOnResultSelect = mocks.onResultSelect;
 const mockFlyTo = mocks.flyTo;
 
@@ -18,6 +42,17 @@ vi.mock('react-map-gl/maplibre', () => ({
   useMap: vi.fn(() => ({
     mainMap: {
       flyTo: mockFlyTo,
+      getCenter: vi.fn(() => ({
+        lng: 13.4,
+        lat: 52.5,
+        distanceTo: mapMocks.centerDistance,
+      })),
+      getBounds: vi.fn(() => ({
+        getNorthEast: () => ({ distanceTo: () => 1000 }),
+        getSouthWest: () => ({ distanceTo: () => 0 }),
+      })),
+      on: mapMocks.on,
+      off: mapMocks.off,
     },
   })),
 }));
@@ -67,6 +102,8 @@ describe('WaypointSearch', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.settings.use_geocoding = false;
+    mapMocks.centerDistance.mockReturnValue(0);
+    mapMocks.moveEndHandlers.length = 0;
   });
 
   afterEach(() => {
@@ -430,6 +467,107 @@ describe('WaypointSearch', () => {
       typeText('berlin');
 
       expect(screen.getByPlaceholderText(PLACEHOLDER)).toBeInTheDocument();
+    });
+  });
+
+  describe('search this area', () => {
+    const PLACEHOLDER = 'Search for a place...';
+
+    const renderSearchWithResults = () =>
+      render(
+        <WaypointSearch
+          userInput=""
+          geocodeResults={mockGeocodeResults}
+          onResultSelect={mockOnResultSelect}
+          onGeocodeResults={mocks.onGeocodeResults}
+        />
+      );
+
+    const openPopover = () => {
+      fireEvent.click(screen.getByRole('combobox'));
+    };
+
+    const queryOnce = () => {
+      const input = screen.getByPlaceholderText(
+        PLACEHOLDER
+      ) as HTMLInputElement;
+      fireEvent.change(input, { target: { value: 'berlin' } });
+      vi.advanceTimersByTime(300);
+    };
+
+    const fireMoveEnd = () => {
+      act(() => {
+        for (const handler of mapMocks.moveEndHandlers) handler();
+      });
+    };
+
+    it('hides the button while the view is close to the last query center', () => {
+      mocks.settings.use_geocoding = true;
+      mapMocks.centerDistance.mockReturnValue(400); // threshold is 500
+      vi.useFakeTimers();
+      renderSearchWithResults();
+      openPopover();
+      queryOnce();
+      fireMoveEnd();
+
+      expect(screen.queryByTestId('search-this-area')).not.toBeInTheDocument();
+    });
+
+    it('shows the button after the view moves far from the last query center', () => {
+      mocks.settings.use_geocoding = true;
+      vi.useFakeTimers();
+      renderSearchWithResults();
+      openPopover();
+      queryOnce();
+
+      expect(screen.queryByTestId('search-this-area')).not.toBeInTheDocument();
+
+      mapMocks.centerDistance.mockReturnValue(600); // threshold is 500
+      fireMoveEnd();
+
+      expect(screen.getByTestId('search-this-area')).toBeInTheDocument();
+    });
+
+    it('hides the button again after moving back near the query center', () => {
+      mocks.settings.use_geocoding = true;
+      vi.useFakeTimers();
+      renderSearchWithResults();
+      openPopover();
+      queryOnce();
+
+      mapMocks.centerDistance.mockReturnValue(600);
+      fireMoveEnd();
+      expect(screen.getByTestId('search-this-area')).toBeInTheDocument();
+
+      mapMocks.centerDistance.mockReturnValue(100);
+      fireMoveEnd();
+      expect(screen.queryByTestId('search-this-area')).not.toBeInTheDocument();
+    });
+
+    it('refires the query against the new view when clicked, bypassing the dedupe', () => {
+      mocks.settings.use_geocoding = true;
+      vi.useFakeTimers();
+      renderSearchWithResults();
+      openPopover();
+      queryOnce();
+      expect(mocks.mutate).toHaveBeenCalledTimes(1);
+
+      mapMocks.centerDistance.mockReturnValue(600);
+      fireMoveEnd();
+      fireEvent.click(screen.getByTestId('search-this-area'));
+
+      // Same input — only `force` gets it past the same-input dedupe.
+      expect(mocks.mutate).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not show the button when geocoding is off', () => {
+      vi.useFakeTimers();
+      renderSearchWithResults();
+      openPopover();
+      queryOnce();
+      fireMoveEnd();
+
+      expect(screen.queryByTestId('search-this-area')).not.toBeInTheDocument();
     });
   });
 });

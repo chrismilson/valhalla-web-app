@@ -456,6 +456,16 @@ export const MapComponent = () => {
     // Never draggable, and excluded from fitBounds (see the effect below).
     if (activeTab === 'directions') {
       waypoints.forEach((waypoint, index) => {
+        // Same role colors as the selected waypoint markers, so candidates
+        // for the origin / destination / vias stay distinguishable.
+        const isOrigin = index === 0;
+        const isDestination =
+          index === waypoints.length - 1 && waypoints.length > 1;
+        const candidateColor: MarkerColor = isOrigin
+          ? 'green'
+          : isDestination
+            ? 'red'
+            : 'grey';
         waypoint.geocodeResults.forEach((address) => {
           if (!address.selected && address.displaylnglat) {
             newMarkers.push({
@@ -466,7 +476,7 @@ export const MapComponent = () => {
               index: index,
               addressindex: address.addressindex,
               title: address.title,
-              color: 'blue',
+              color: candidateColor,
             });
           }
         });
@@ -647,6 +657,13 @@ export const MapComponent = () => {
       // Prevent click if we just handled a long press
       if (handledLongPressRef.current) {
         handledLongPressRef.current = false;
+        return;
+      }
+
+      // Clicks on a candidate (unselected geocode result) marker select the
+      // candidate; don't also drop the info/elevation popup underneath it.
+      const clickTarget = event.originalEvent?.target as HTMLElement | null;
+      if (clickTarget?.closest?.('[data-candidate]')) {
         return;
       }
 

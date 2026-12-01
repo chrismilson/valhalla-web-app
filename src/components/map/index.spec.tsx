@@ -62,10 +62,11 @@ vi.mock('react-map-gl/maplibre', async () => {
             data-longitude={props.longitude}
             data-latitude={props.latitude}
             data-zoom={props.zoom}
-            onClick={() => {
+            onClick={(e: React.MouseEvent) => {
               onClick?.({
                 lngLat: { lng: 13.4, lat: 52.5 },
                 point: { x: 100, y: 100 },
+                originalEvent: e,
               });
             }}
             onDoubleClick={() => {
@@ -933,6 +934,74 @@ describe('MapComponent', () => {
         expect(markers[1]).toHaveAttribute('data-lng', '13.6');
       } finally {
         mockUseParams.mockReturnValue({ activeTab: 'directions' });
+      }
+    });
+
+    it('colors candidate markers by waypoint role (origin/destination/via)', () => {
+      mockUseDirectionsStore.mockImplementation((selector) =>
+        selector(
+          createMockDirectionsState({
+            waypoints: [0, 1, 2].map((index) => ({
+              id: String(index),
+              userInput: '',
+              geocodeResults: [
+                geocodeResult({
+                  title: `Candidate ${index}`,
+                  addressindex: index + 1,
+                  displaylnglat: [13 + index * 0.1, 52 + index * 0.1],
+                }),
+              ],
+            })),
+          })
+        )
+      );
+
+      render(<MapComponent />);
+
+      const markers = screen.getAllByTestId('marker');
+      // Origin candidates green, via candidates grey, destination red —
+      // matching the selected waypoint markers.
+      expect(markers[0].querySelector('[data-candidate]')?.className).toContain(
+        'fill-[#28a745]'
+      );
+      expect(markers[1].querySelector('[data-candidate]')?.className).toContain(
+        'fill-[#6c757d]'
+      );
+      expect(markers[2].querySelector('[data-candidate]')?.className).toContain(
+        'fill-[#dc3545]'
+      );
+    });
+
+    it('should not show the info popup when clicking a candidate marker', async () => {
+      vi.useFakeTimers();
+      try {
+        mockUseDirectionsStore.mockImplementation((selector) =>
+          selector(
+            createMockDirectionsState({
+              waypoints: waypointsWithResults,
+              updateTextInput: vi.fn(),
+            })
+          )
+        );
+
+        render(<MapComponent />);
+
+        // The click bubbles from the marker icon (a data-candidate element)
+        // to the map container, like maplibre's delegated map click does.
+        const candidateIcon = screen
+          .getAllByTestId('marker')[1]!
+          .querySelector('[data-candidate]');
+        expect(candidateIcon).not.toBeNull();
+        fireEvent.click(candidateIcon!);
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(250);
+        });
+
+        expect(
+          screen.queryByTestId('map-info-popup')
+        ).not.toBeInTheDocument();
+      } finally {
+        vi.useRealTimers();
       }
     });
 

@@ -17,7 +17,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
-import { ChevronsUpDownIcon, ExternalLink } from 'lucide-react';
+import { ChevronsUpDownIcon, ExternalLink, Search } from 'lucide-react';
 import { useMap } from 'react-map-gl/maplibre';
 import { useCommonStore } from '@/stores/common-store';
 
@@ -56,6 +56,10 @@ export const WaypointSearch = ({
   // Last trimmed input a geocode query was fired for, to avoid duplicate
   // requests for an identical input.
   const lastQueriedValueRef = useRef<string | null>(null);
+  // The map center the last query was biased to; when the user pans far
+  // enough from it we offer to re-run the search for the new view.
+  const lastQueryCenterRef = useRef<[number, number] | null>(null);
+  const [movedSinceQuery, setMovedSinceQuery] = useState(false);
 
   const {
     mutate: geocodeMutate,
@@ -125,15 +129,63 @@ export const WaypointSearch = ({
   });
 
   const runGeocodeQuery = useCallback(
-    (value: string) => {
+    (value: string, options?: { force?: boolean }) => {
       const trimmedValue = value.trim();
       if (trimmedValue.length === 0) return;
-      if (trimmedValue === lastQueriedValueRef.current) return;
+      if (!options?.force && trimmedValue === lastQueriedValueRef.current)
+        return;
       lastQueriedValueRef.current = trimmedValue;
+      // Record the center the query is biased to, so we can tell when the
+      // view has moved far enough away to offer a re-search.
+      if (use_geocoding && mainMap) {
+        const center = mainMap.getCenter();
+        lastQueryCenterRef.current = [center.lng, center.lat];
+        setMovedSinceQuery(false);
+      }
       geocodeMutate();
     },
-    [geocodeMutate]
+    [geocodeMutate, use_geocoding, mainMap]
   );
+
+  // While the popover is open, watch for pans/zooms that move far enough
+  // away from the center the last query was biased to — once the old bias
+  // center is about to leave the viewport (half the diagonal from the view
+  // center), the result set no longer matches what's on screen, so offer a
+  // re-search. A threshold much smaller than that would nag on every nudge
+  // of the map.
+  useEffect(() => {
+    if (!open || !use_geocoding || !mainMap) return;
+
+    const checkMoved = () => {
+      const lastQueryCenter = lastQueryCenterRef.current;
+      if (!lastQueryCenter) {
+        setMovedSinceQuery(false);
+        return;
+      }
+      const center = mainMap.getCenter();
+      const bounds = mainMap.getBounds();
+      const threshold =
+        bounds.getNorthEast().distanceTo(bounds.getSouthWest()) / 2;
+      setMovedSinceQuery(
+        center.distanceTo({ lat: lastQueryCenter[1], lng: lastQueryCenter[0] }) >
+          threshold
+      );
+    };
+
+    checkMoved();
+    mainMap.on('moveend', checkMoved);
+    return () => {
+      mainMap.off('moveend', checkMoved);
+    };
+  }, [open, use_geocoding, mainMap]);
+
+  // Re-run the current query against the new map view. The mutation reads
+  // the map center when it fires, so the results get the new bias; force
+  // bypasses the same-input dedupe, which would otherwise swallow it.
+  const handleSearchArea = useCallback(() => {
+    setMovedSinceQuery(false);
+    runGeocodeQuery(internalValue, { force: true });
+  }, [internalValue, runGeocodeQuery]);
 
   const fetchGeocodeResults = useCallback(() => {
     runGeocodeQuery(internalValue);
@@ -200,6 +252,20 @@ export const WaypointSearch = ({
               }}
             />
             <CommandList>
+              {movedSinceQuery && (
+                <div className="px-2 pt-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full"
+                    onClick={handleSearchArea}
+                    data-testid="search-this-area"
+                  >
+                    <Search className="size-4" />
+                    Search this area
+                  </Button>
+                </div>
+              )}
               <CommandEmpty>
                 {isGeocoding && 'Searching...'}
                 {isSuccess &&

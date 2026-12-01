@@ -42,6 +42,7 @@ export function MarkerIcon({
     <div
       className={cn(markerIconVariants({ color, variant, className }))}
       aria-label={number ? `Map marker ${number}` : 'Map marker'}
+      data-candidate={variant === 'candidate' ? '' : undefined}
       onClick={onClick}
     >
       <svg
