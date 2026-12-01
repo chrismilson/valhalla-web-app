@@ -1008,7 +1008,7 @@ export const MapComponent = () => {
         style={{ width: '100%', height: '100vh' }}
         maxBounds={maxBounds}
         minZoom={2}
-        maxZoom={18}
+        maxZoom={23}
         data-testid="map"
         id="mainMap"
       >

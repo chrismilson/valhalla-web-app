@@ -2228,7 +2228,7 @@
       "type": "symbol",
       "source": "protomaps",
       "source-layer": "buildings",
-      "minzoom": 18,
+      "minzoom": 16,
       "filter": [
         "==",
         "kind",
