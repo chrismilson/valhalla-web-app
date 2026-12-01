@@ -47,6 +47,7 @@ import { IsochroneLocations } from './parts/isochrone-locations';
 import { HeightgraphHoverMarker } from './parts/heightgraph-hover-marker';
 import { BrandLogos } from './parts/brand-logos';
 import { MapInfoPopup } from './parts/map-info-popup';
+import { SearchThisArea } from './parts/search-this-area';
 import { MapContextMenu } from './parts/map-context-menu';
 import { RouteHoverPopup } from './parts/route-hover-popup';
 import { TilesInfoPopup } from './parts/tiles-info-popup';
@@ -71,6 +72,7 @@ import { formatMapHash, getInitialMapPosition, LAST_CENTER_KEY } from './utils';
 import { useCommonStore } from '@/stores/common-store';
 import { useDirectionsStore } from '@/stores/directions-store';
 import { useIsochronesStore } from '@/stores/isochrones-store';
+import { useSearchAreaStore } from '@/stores/search-area-store';
 import {
   useDirectionsQuery,
   useSetWaypointFromCoords,
@@ -404,6 +406,9 @@ export const MapComponent = () => {
   const updateIsochroneInput = useIsochronesStore(
     (state) => state.updateTextInput
   );
+  const clearSearchAreaQuery = useSearchAreaStore(
+    (state) => state.clearLastQuery
+  );
   const markers = useMemo(() => {
     const newMarkers: MarkerData[] = [];
 
@@ -520,6 +525,9 @@ export const MapComponent = () => {
         });
         refetchIsochrones();
       }
+      // The owning search is resolved — take its "search this area" button
+      // down (it doesn't know about marker selection).
+      clearSearchAreaQuery();
     },
     [
       activeTab,
@@ -527,6 +535,7 @@ export const MapComponent = () => {
       updateIsochroneInput,
       refetchDirections,
       refetchIsochrones,
+      clearSearchAreaQuery,
     ]
   );
 
@@ -986,6 +995,7 @@ export const MapComponent = () => {
         <HighlightSegment />
         <IsochronePolygons />
         <IsochroneLocations />
+        <SearchThisArea />
         {markers.map((marker) => (
           <Marker
             anchor="bottom"

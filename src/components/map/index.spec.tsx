@@ -997,9 +997,7 @@ describe('MapComponent', () => {
           await vi.advanceTimersByTimeAsync(250);
         });
 
-        expect(
-          screen.queryByTestId('map-info-popup')
-        ).not.toBeInTheDocument();
+        expect(screen.queryByTestId('map-info-popup')).not.toBeInTheDocument();
       } finally {
         vi.useRealTimers();
       }

@@ -1,8 +1,9 @@
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useEffect, useId, useRef } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { isValidCoordinates } from '@/utils/geom';
 import { forward_geocode, parseGeocodeResponse } from '@/utils/photon';
 import type { ActiveWaypoint, GeocodeResult } from '@/components/types';
+import { useSearchAreaStore } from '@/stores/search-area-store';
 import {
   Command,
   CommandEmpty,
@@ -17,7 +18,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Button } from '@/components/ui/button';
-import { ChevronsUpDownIcon, ExternalLink, Search } from 'lucide-react';
+import { ChevronsUpDownIcon, ExternalLink } from 'lucide-react';
 import { useMap } from 'react-map-gl/maplibre';
 import { useCommonStore } from '@/stores/common-store';
 
@@ -50,16 +51,27 @@ export const WaypointSearch = ({
 }: WaypointSearchProps) => {
   const { mainMap } = useMap();
   const use_geocoding = useCommonStore((state) => state.settings.use_geocoding);
+  const setLastQuery = useSearchAreaStore((state) => state.setLastQuery);
+  const clearLastQuery = useSearchAreaStore((state) => state.clearLastQuery);
+  // Identifies this search instance in the search-area store (the map's
+  // "search this area" button re-fires the query it records).
+  const searchId = useId();
 
   const [open, setOpen] = useState(false);
   const [internalValue, setInternalValue] = useState('');
   // Last trimmed input a geocode query was fired for, to avoid duplicate
   // requests for an identical input.
   const lastQueriedValueRef = useRef<string | null>(null);
-  // The map center the last query was biased to; when the user pans far
-  // enough from it we offer to re-run the search for the new view.
-  const lastQueryCenterRef = useRef<[number, number] | null>(null);
-  const [movedSinceQuery, setMovedSinceQuery] = useState(false);
+  // Latest value/runGeocodeQuery for the refetch closure, which must
+  // survive without re-binding every render. Synced in effects (writing
+  // refs during render is a lint error here).
+  const inputValueRef = useRef(internalValue);
+  const runQueryRef = useRef<
+    (value: string, options?: { force?: boolean }) => void
+  >(() => {});
+  useEffect(() => {
+    inputValueRef.current = internalValue;
+  }, [internalValue]);
 
   const {
     mutate: geocodeMutate,
@@ -135,57 +147,36 @@ export const WaypointSearch = ({
       if (!options?.force && trimmedValue === lastQueriedValueRef.current)
         return;
       lastQueriedValueRef.current = trimmedValue;
-      // Record the center the query is biased to, so we can tell when the
-      // view has moved far enough away to offer a re-search.
       if (use_geocoding && mainMap) {
+        // Record the center this query is biased to — the map's floating
+        // "search this area" button watches for the view moving away from
+        // it and refires through the latest runGeocodeQuery.
         const center = mainMap.getCenter();
-        lastQueryCenterRef.current = [center.lng, center.lat];
-        setMovedSinceQuery(false);
+        setLastQuery({
+          id: searchId,
+          center: [center.lng, center.lat],
+          refetch: () =>
+            runQueryRef.current(inputValueRef.current, { force: true }),
+        });
+      } else {
+        // No bias without a map/geocoding — a stale button would re-fire
+        // against a query this search didn't just run.
+        clearLastQuery(searchId);
       }
       geocodeMutate();
     },
-    [geocodeMutate, use_geocoding, mainMap]
+    [
+      geocodeMutate,
+      use_geocoding,
+      mainMap,
+      searchId,
+      setLastQuery,
+      clearLastQuery,
+    ]
   );
-
-  // While the popover is open, watch for pans/zooms that move far enough
-  // away from the center the last query was biased to — once the old bias
-  // center is about to leave the viewport (half the diagonal from the view
-  // center), the result set no longer matches what's on screen, so offer a
-  // re-search. A threshold much smaller than that would nag on every nudge
-  // of the map.
   useEffect(() => {
-    if (!open || !use_geocoding || !mainMap) return;
-
-    const checkMoved = () => {
-      const lastQueryCenter = lastQueryCenterRef.current;
-      if (!lastQueryCenter) {
-        setMovedSinceQuery(false);
-        return;
-      }
-      const center = mainMap.getCenter();
-      const bounds = mainMap.getBounds();
-      const threshold =
-        bounds.getNorthEast().distanceTo(bounds.getSouthWest()) / 2;
-      setMovedSinceQuery(
-        center.distanceTo({ lat: lastQueryCenter[1], lng: lastQueryCenter[0] }) >
-          threshold
-      );
-    };
-
-    checkMoved();
-    mainMap.on('moveend', checkMoved);
-    return () => {
-      mainMap.off('moveend', checkMoved);
-    };
-  }, [open, use_geocoding, mainMap]);
-
-  // Re-run the current query against the new map view. The mutation reads
-  // the map center when it fires, so the results get the new bias; force
-  // bypasses the same-input dedupe, which would otherwise swallow it.
-  const handleSearchArea = useCallback(() => {
-    setMovedSinceQuery(false);
-    runGeocodeQuery(internalValue, { force: true });
-  }, [internalValue, runGeocodeQuery]);
+    runQueryRef.current = runGeocodeQuery;
+  }, [runGeocodeQuery]);
 
   const fetchGeocodeResults = useCallback(() => {
     runGeocodeQuery(internalValue);
@@ -207,6 +198,9 @@ export const WaypointSearch = ({
   const handleResultSelect = useCallback(
     (result: ActiveWaypoint) => {
       setOpen(false);
+      // The query is resolved; take the "search this area" button down if
+      // it belongs to this search.
+      clearLastQuery(searchId);
 
       if (result.addresslnglat) {
         if (mainMap) {
@@ -218,8 +212,12 @@ export const WaypointSearch = ({
 
       onResultSelect(result);
     },
-    [mainMap, onResultSelect]
+    [mainMap, onResultSelect, searchId, clearLastQuery]
   );
+
+  // Take the button down with us if this search owns it (e.g. the waypoint
+  // was removed).
+  useEffect(() => () => clearLastQuery(searchId), [searchId, clearLastQuery]);
 
   return (
     <div className={`flex items-center gap-2 w-full ${className}`}>
@@ -252,20 +250,6 @@ export const WaypointSearch = ({
               }}
             />
             <CommandList>
-              {movedSinceQuery && (
-                <div className="px-2 pt-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="w-full"
-                    onClick={handleSearchArea}
-                    data-testid="search-this-area"
-                  >
-                    <Search className="size-4" />
-                    Search this area
-                  </Button>
-                </div>
-              )}
               <CommandEmpty>
                 {isGeocoding && 'Searching...'}
                 {isSuccess &&
