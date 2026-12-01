@@ -4,11 +4,12 @@ import { Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useSearchAreaStore } from '@/stores/search-area-store';
 
-// Floating "search this area" affordance, centered on the map. A geocode
-// search is biased to the view it was fired from and returns a truncated
-// result list, so once the user pans far enough that the old bias center
-// is about to leave the viewport, the result set no longer matches what's
-// on screen — offer to re-run the query against the new view.
+// Floating "search this area" affordance, centered near the bottom of the
+// map. A geocode search is biased to the view it was fired from and returns
+// a truncated result list, so once the user pans far enough that the bias
+// center is no longer representative of the viewport, the result set no
+// longer matches what's on screen — offer to re-run the query against the
+// new view.
 export function SearchThisArea() {
   const { mainMap } = useMap();
   const lastQuery = useSearchAreaStore((state) => state.lastQuery);
@@ -27,8 +28,11 @@ export function SearchThisArea() {
       }
       const center = mainMap.getCenter();
       const bounds = mainMap.getBounds();
+      // A small fraction of the viewport diagonal: the button arms after
+      // roughly any deliberate pan, not just after the bias center leaves
+      // the viewport.
       const threshold =
-        bounds.getNorthEast().distanceTo(bounds.getSouthWest()) / 2;
+        bounds.getNorthEast().distanceTo(bounds.getSouthWest()) / 10;
       setMovedFar(
         center.distanceTo({
           lat: lastQuery.center[1],
@@ -47,7 +51,7 @@ export function SearchThisArea() {
   if (!lastQuery || !movedFar) return null;
 
   return (
-    <div className="absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2">
+    <div className="absolute left-1/2 bottom-16 z-10 -translate-x-1/2">
       <Button
         variant="outline"
         className="bg-background/70 backdrop-blur-sm shadow-md opacity-80 hover:opacity-100"

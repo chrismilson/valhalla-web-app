@@ -91,7 +91,7 @@ describe('SearchThisArea', () => {
   });
 
   it('stays hidden while the view is near the query center', () => {
-    mocks.centerDistance.mockReturnValue(400); // threshold is 500
+    mocks.centerDistance.mockReturnValue(50); // threshold is 100
     const { container } = render(<SearchThisArea />);
     fireMoveEnd();
 
@@ -100,18 +100,18 @@ describe('SearchThisArea', () => {
   });
 
   it('appears centered on the map after the view moves far from the query center', () => {
-    mocks.centerDistance.mockReturnValue(600); // threshold is 500
+    mocks.centerDistance.mockReturnValue(150); // threshold is 100
     render(<SearchThisArea />);
     fireMoveEnd();
 
     const button = screen.getByTestId('search-this-area');
     expect(button).toBeInTheDocument();
     expect(button).toHaveTextContent('Search this area');
-    expect(button.closest('div')).toHaveClass('left-1/2', 'top-1/2');
+    expect(button.closest('div')).toHaveClass('left-1/2', 'bottom-16');
   });
 
   it('shows immediately when a new query was fired while the view was already far away', () => {
-    mocks.centerDistance.mockReturnValue(600);
+    mocks.centerDistance.mockReturnValue(150);
     render(<SearchThisArea />);
     // lastQuery changes → the effect re-checks without waiting for a pan.
     mockLastQuery.current = {
@@ -125,19 +125,19 @@ describe('SearchThisArea', () => {
   });
 
   it('hides again when the view moves back near the query center', () => {
-    mocks.centerDistance.mockReturnValue(600);
+    mocks.centerDistance.mockReturnValue(150);
     render(<SearchThisArea />);
     fireMoveEnd();
     expect(screen.getByTestId('search-this-area')).toBeInTheDocument();
 
-    mocks.centerDistance.mockReturnValue(100);
+    mocks.centerDistance.mockReturnValue(50);
     fireMoveEnd();
 
     expect(screen.queryByTestId('search-this-area')).not.toBeInTheDocument();
   });
 
   it('refires the recorded query when clicked', () => {
-    mocks.centerDistance.mockReturnValue(600);
+    mocks.centerDistance.mockReturnValue(150);
     render(<SearchThisArea />);
     fireMoveEnd();
     fireEvent.click(screen.getByTestId('search-this-area'));
