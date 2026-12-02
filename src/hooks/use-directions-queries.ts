@@ -140,7 +140,10 @@ async function fetchTransitDirections({
  * Guarded: a newer route (another fetch, cleared waypoints) replaces the
  * results, and a stale patch must not overwrite them.
  */
-async function refineRouteStationWalks(data: ParsedDirectionsGeometry) {
+async function refineRouteStationWalks(
+  data: ParsedDirectionsGeometry,
+  stored: ParsedDirectionsGeometry
+) {
   const { settings: rawSettings } = useCommonStore.getState();
   const settings = filterProfileSettings('transit', rawSettings);
   try {
@@ -150,11 +153,14 @@ async function refineRouteStationWalks(data: ParsedDirectionsGeometry) {
       ).pedestrian,
       excludePolygons: settings.directions.exclude_polygons,
     });
-    if (useDirectionsStore.getState().results.data !== data) return;
+    if (useDirectionsStore.getState().results.data !== stored) return;
     // The shapes changed after the initial geometry parse — re-parse and
-    // push a fresh reference so the map re-renders.
+    // push a fresh (deep) copy: the store freezes what it keeps, and the
+    // working response must stay mutable for a later refinement.
     const refined = parseRouteGeometry(data);
-    useDirectionsStore.getState().refineRouteResults({ data: { ...refined } });
+    useDirectionsStore.getState().refineRouteResults({
+      data: structuredClone(refined),
+    });
   } catch (error) {
     // Refinement failures keep valhalla's synthetic geometry silently.
     console.info('Station-walk refinement failed:', error);
@@ -215,11 +221,16 @@ export function useDirectionsQuery() {
       try {
         const data = await fetchDirections();
         if (data) {
-          receiveRouteResults({ data });
+          // The directions store's immer middleware deep-freezes whatever
+          // it stores, and the lazy station-walk refinement mutates the
+          // response after the itinerary renders — hand the store a copy
+          // and keep the working response mutable.
+          const stored = structuredClone(data);
+          receiveRouteResults({ data: stored });
           zoomTo(data.decodedGeometry);
           if (router.state.location.search.profile === 'transit') {
             // Improvement requests run after the itinerary renders.
-            void refineRouteStationWalks(data);
+            void refineRouteStationWalks(data, stored);
           }
         }
         return data;

@@ -1,7 +1,10 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
+  formatClock,
   formatLength,
   groupManeuverSteps,
+  maneuverClock,
+  parseClock,
   platformFromInstruction,
 } from './maneuver-steps';
 import type { Maneuver } from '@/components/types';
@@ -57,7 +60,10 @@ describe('groupManeuverSteps', () => {
       'Walk from Kings Cross Station',
     ]);
     expect(steps[0]!.maneuvers).toHaveLength(3);
+    expect(steps[0]!.startIndex).toBe(0);
+    expect(steps[1]!.startIndex).toBe(3);
     expect(steps[2]!.maneuvers).toHaveLength(3);
+    expect(steps[2]!.startIndex).toBe(4);
   });
 
   it('keeps walk runs untouched when no transit maneuver borders them', () => {
@@ -68,7 +74,11 @@ describe('groupManeuverSteps', () => {
     ];
 
     expect(groupManeuverSteps(maneuvers)).toEqual(
-      maneuvers.map((m) => ({ maneuvers: [m], label: undefined }))
+      maneuvers.map((m, i) => ({
+        maneuvers: [m],
+        startIndex: i,
+        label: undefined,
+      }))
     );
   });
 
@@ -152,5 +162,92 @@ describe('platformFromInstruction', () => {
         'Depart: 14:19 from Central Station, Platform 24/25.'
       )
     ).toBe('24/25');
+  });
+});
+
+describe('maneuverClock', () => {
+  const transitWithDepart = (departInstruction: string): Maneuver =>
+    maneuver({
+      instruction: 'Take the T4.',
+      travel_mode: 'transit',
+      travel_type: 'rail',
+      time: 600,
+      depart_instruction: departInstruction,
+    });
+
+  it('anchors on the first scheduled departure and propagates both ways', () => {
+    // 2 min walk + 10 min ride + 3 min walk; the train departs 10:00.
+    const { starts, arriveBy } = maneuverClock([
+      maneuver({ time: 120 }),
+      transitWithDepart('Depart: 10:00 from Central Station, Platform 24.'),
+      maneuver({ time: 180 }),
+    ]);
+
+    expect(starts).toEqual([9 * 3600 + 58 * 60, 10 * 3600, 10 * 3600 + 600]);
+    expect(arriveBy).toBe(10 * 3600 + 600 + 180);
+  });
+
+  it('anchors non-transit trips on the picked departure time', () => {
+    const { starts, arriveBy } = maneuverClock(
+      [maneuver({ time: 600 }), maneuver({ time: 300 })],
+      { type: 1, value: '2026-12-02T08:30' }
+    );
+
+    expect(starts).toEqual([8 * 3600 + 1800, 8 * 3600 + 1800 + 600]);
+    expect(arriveBy).toBe(8 * 3600 + 1800 + 900);
+  });
+
+  it('back-computes starts for an arrive-by request', () => {
+    const { starts, arriveBy } = maneuverClock(
+      [maneuver({ time: 600 }), maneuver({ time: 300 })],
+      { type: 2, value: '2026-12-02T17:00' }
+    );
+
+    expect(starts).toEqual([16 * 3600 + 3600 - 900, 17 * 3600 - 300]);
+    expect(arriveBy).toBe(17 * 3600);
+  });
+
+  it('anchors leave-now trips on the client clock', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-02T12:34:00'));
+
+    const { starts } = maneuverClock([maneuver({ time: 600 })], {
+      type: 0,
+      value: '2026-12-02T12:34',
+    });
+    expect(starts).toEqual([12 * 3600 + 34 * 60]);
+
+    vi.useRealTimers();
+  });
+
+  it('returns no times without any anchor', () => {
+    expect(maneuverClock([maneuver({ time: 600 })])).toEqual({});
+    expect(
+      maneuverClock([maneuver({ time: 600 })], {
+        type: -1,
+        value: '2026-12-02T08:00',
+      })
+    ).toEqual({});
+  });
+
+  it('wraps wall-clock times past midnight', () => {
+    expect(formatClock(24 * 3600 + 30)).toBe('00:00');
+  });
+});
+
+describe('formatClock', () => {
+  it('renders seconds of day as HH:mm', () => {
+    expect(formatClock(14 * 3600 + 19 * 60)).toBe('14:19');
+    expect(formatClock(0)).toBe('00:00');
+  });
+});
+
+describe('parseClock', () => {
+  it('parses HH:mm into seconds of day', () => {
+    expect(parseClock('14:19')).toBe(14 * 3600 + 19 * 60);
+  });
+
+  it('returns undefined for anything else', () => {
+    expect(parseClock('Depart: tomorrow')).toBeUndefined();
   });
 });

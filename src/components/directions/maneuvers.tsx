@@ -13,12 +13,16 @@ import { MetricItem } from '@/components/ui/metric-item';
 import { RouteAttributes } from '@/components/ui/route-attributes';
 import { formatDuration } from '@/utils/date-time';
 import { useDirectionsStore } from '@/stores/directions-store';
+import { useCommonStore } from '@/stores/common-store';
 import { getManeuverIcon } from '@/utils/get-maneuver-icon';
 import {
+  formatClock,
   formatLength,
   groupManeuverSteps,
+  maneuverClock,
   platformFromInstruction,
 } from '@/utils/maneuver-steps';
+import type { ManeuverStep } from '@/utils/maneuver-steps';
 
 interface ManeuversProps {
   legs: Leg[];
@@ -31,8 +35,19 @@ interface ManeuversProps {
 const stopTime = (stop: TransitStop): string =>
   (stop.arrival_date_time ?? stop.departure_date_time ?? '').slice(11, 16);
 
-const ManeuverMetrics = ({ maneuver }: { maneuver: Maneuver }) => (
+const ManeuverMetrics = ({
+  maneuver,
+  startsAt,
+}: {
+  maneuver: Maneuver;
+  startsAt?: number;
+}) => (
   <div className="flex items-center gap-2">
+    {startsAt !== undefined && (
+      <span className="text-sm text-muted-foreground tabular-nums">
+        {formatClock(startsAt)}
+      </span>
+    )}
     <MetricItem
       icon={MoveHorizontal}
       label="Length"
@@ -128,6 +143,22 @@ export const Maneuvers = ({ legs, index }: ManeuversProps) => {
     (state) => state.highlightManeuver
   );
   const zoomToManeuver = useDirectionsStore((state) => state.zoomToManeuver);
+  const dateTime = useCommonStore((state) => state.dateTime);
+
+  // Wall-clock starts anchored on the first scheduled departure (transit)
+  // or the picked departure/arrival time.
+  const flattened = legs?.flatMap((leg) => leg.maneuvers) ?? [];
+  const { starts, arriveBy } = maneuverClock(flattened, dateTime);
+  const legOffsets: number[] = [];
+  let maneuverOffset = 0;
+  for (const leg of legs ?? []) {
+    legOffsets.push(maneuverOffset);
+    maneuverOffset += leg.maneuvers.length;
+  }
+  const stepStartsAt = (
+    legIndex: number,
+    step: ManeuverStep
+  ): number | undefined => starts?.[legOffsets[legIndex]! + step.startIndex];
 
   // Collapsed by default: walk groups ("Walk to Central Station") and the
   // per-ride stop lists both expand on their chevron. Keys are stable per
@@ -158,7 +189,8 @@ export const Maneuvers = ({ legs, index }: ManeuversProps) => {
     mnv: Maneuver,
     key: string,
     legIndex: number,
-    indent = false
+    indent = false,
+    startsAt?: number
   ) => (
     <div
       key={key}
@@ -185,7 +217,7 @@ export const Maneuvers = ({ legs, index }: ManeuversProps) => {
         <div>
           <p>{mnv.instruction}</p>
           {mnv.type !== 4 && mnv.type !== 5 && mnv.type !== 6 && (
-            <ManeuverMetrics maneuver={mnv} />
+            <ManeuverMetrics maneuver={mnv} startsAt={startsAt} />
           )}
           {mnv.travel_mode === 'transit' && (
             <TransitStops
@@ -223,12 +255,29 @@ export const Maneuvers = ({ legs, index }: ManeuversProps) => {
           const key = `${i}-${j}`;
           if (!step.label) {
             // A plain maneuver renders exactly as valhalla emitted it.
-            return maneuverRow(step.maneuvers[0]!, key, i);
+            return maneuverRow(
+              step.maneuvers[0]!,
+              key,
+              i,
+              false,
+              stepStartsAt(i, step)
+            );
           }
 
           const first = step.maneuvers[0]!;
           const last = step.maneuvers[step.maneuvers.length - 1]!;
           const expanded = expandedKeys.has(`${key}-walk`);
+          const groupMetrics = {
+            ...first,
+            length: step.maneuvers.reduce(
+              (total, maneuver) => total + maneuver.length,
+              0
+            ),
+            time: step.maneuvers.reduce(
+              (total, maneuver) => total + maneuver.time,
+              0
+            ),
+          };
 
           return (
             <React.Fragment key={key}>
@@ -258,17 +307,8 @@ export const Maneuvers = ({ legs, index }: ManeuversProps) => {
                   <div>
                     <p>{step.label}</p>
                     <ManeuverMetrics
-                      maneuver={{
-                        ...first,
-                        length: step.maneuvers.reduce(
-                          (total, maneuver) => total + maneuver.length,
-                          0
-                        ),
-                        time: step.maneuvers.reduce(
-                          (total, maneuver) => total + maneuver.time,
-                          0
-                        ),
-                      }}
+                      maneuver={groupMetrics}
+                      startsAt={stepStartsAt(i, step)}
                     />
                   </div>
                 </div>
@@ -291,11 +331,22 @@ export const Maneuvers = ({ legs, index }: ManeuversProps) => {
               </div>
               {expanded &&
                 step.maneuvers.map((maneuver, k) =>
-                  maneuverRow(maneuver, `${key}-${k}`, i, true)
+                  maneuverRow(
+                    maneuver,
+                    `${key}-${k}`,
+                    i,
+                    true,
+                    starts?.[legOffsets[i]! + step.startIndex + k]
+                  )
                 )}
             </React.Fragment>
           );
         })
+      )}
+      {arriveBy !== undefined && (
+        <p className="text-sm text-muted-foreground">
+          Arrive by {formatClock(arriveBy)}
+        </p>
       )}
     </div>
   );
