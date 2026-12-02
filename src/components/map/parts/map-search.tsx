@@ -50,7 +50,7 @@ export function MapSearch() {
         onResultSelect={handleResultSelect}
         placeholder="Search for a place..."
         testId="map-search-trigger"
-        triggerClassName="shadow-[0_0_0_2px_rgba(0,0,0,0.1)]"
+        triggerClassName="shadow-[0_0_0_2px_var(--border)]"
         rightContent={
           hasResults ? (
             <Tooltip>
@@ -60,7 +60,7 @@ export function MapSearch() {
                   size="icon-sm"
                   onClick={handleRemove}
                   data-testid="clear-map-search-button"
-                  className="shadow-[0_0_0_2px_rgba(0,0,0,0.1)]"
+                  className="shadow-[0_0_0_2px_var(--border)]"
                 >
                   <Trash className="size-3" />
                 </Button>
