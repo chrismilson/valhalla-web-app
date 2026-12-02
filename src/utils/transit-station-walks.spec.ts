@@ -310,17 +310,19 @@ describe('refineStationWalks', () => {
     expect(response.trip.legs[0]!.shape).toBe(originalShape);
   });
 
-  it('leaves real walks near transit stops untouched', async () => {
-    // A pedestrian maneuver bordering a transit maneuver, but with no long
-    // gap: a street walk to a bus stop.
-    const streetShape = encode(
-      [
-        [-33.883, 151.2],
-        [-33.8832, 151.2003],
-        [-33.8834, 151.2006],
-      ],
-      6
-    );
+  it('re-routes even the short synthetic hops at bus stops', async () => {
+    // A pedestrian maneuver bordering a transit maneuver with a short
+    // synthetic hop: a street walk to a bus stop.
+    const busFrom = [-33.883, 151.2];
+    const busVia = [-33.8831, 151.2002];
+    const busStop = [-33.8832, 151.2004];
+    const busWalk = walkResponse([busFrom, busVia, busStop], 0.03, 22);
+    const busRequests: unknown[] = [];
+    const busRequestRoute = vi.fn(async (jsonRequest: unknown) => {
+      busRequests.push(jsonRequest);
+      return busWalk;
+    });
+    const streetShape = encode([busFrom, busStop, [-33.8834, 151.2006]], 6);
     const busLeg: Leg = {
       shape: streetShape,
       summary: summary({ time: 60, length: 0.15 }),
@@ -345,36 +347,56 @@ describe('refineStationWalks', () => {
     };
     const response = trip([busLeg]);
 
-    await refineStationWalks(response, requestRoute);
+    await refineStationWalks(response, busRequestRoute);
 
-    expect(requestRoute).not.toHaveBeenCalled();
-    expect(response.trip.legs[0]!.shape).toBe(streetShape);
+    expect(busRequestRoute).toHaveBeenCalledTimes(1);
+    const busRequest = busRequests[0] as {
+      locations: { lat: number; lon: number }[];
+    };
+    expect(busRequest.locations).toEqual([
+      { lat: busFrom[0], lon: busFrom[1], type: 'break' },
+      { lat: busStop[0], lon: busStop[1], type: 'break' },
+    ]);
+    expect(decode(response.trip.legs[0]!.shape, 6)).toEqual([
+      busFrom, // anchor kept
+      busVia, // real path to the kerb
+      busStop, // transit anchor kept
+      [-33.8834, 151.2006],
+    ]);
+    const [approach, bus] = response.trip.legs[0]!.maneuvers;
+    expect([approach!.begin_shape_index, approach!.end_shape_index]).toEqual([
+      0, 2,
+    ]);
+    expect([bus!.begin_shape_index, bus!.end_shape_index]).toEqual([2, 3]);
   });
 
-  it('refines the alternates too', async () => {
-    const alternateLeg = leg();
+  it('refines the alternates too, sharing requests for shared connections', async () => {
     const response = {
       ...trip([leg()]),
-      alternates: [trip([alternateLeg])],
+      alternates: [trip([leg()])],
     };
 
+    // Both itineraries board and alight at the same coordinates, so the
+    // two identical connections per side share one request.
     await refineStationWalks(response, requestRoute);
 
-    expect(requestRoute).toHaveBeenCalledTimes(4);
-    expect(decode(alternateLeg.shape, 6)).toEqual([
-      [-33.883, 151.2],
-      [-33.884, 151.201],
-      [-33.885, 151.202],
-      ENTRY_FROM,
-      ENTRY_VIA,
-      PLATFORM_24,
-      KINGS_CROSS,
-      EXIT_VIA,
-      EXIT_END,
-      [-33.897, 151.212],
-      [-33.898, 151.213],
-      [-33.899, 151.214],
-    ]);
+    expect(requestRoute).toHaveBeenCalledTimes(2);
+    for (const itinerary of [response, response.alternates![0]!]) {
+      expect(decode(itinerary.trip.legs[0]!.shape, 6)).toEqual([
+        [-33.883, 151.2],
+        [-33.884, 151.201],
+        [-33.885, 151.202],
+        ENTRY_FROM,
+        ENTRY_VIA,
+        PLATFORM_24,
+        KINGS_CROSS,
+        EXIT_VIA,
+        EXIT_END,
+        [-33.897, 151.212],
+        [-33.898, 151.213],
+        [-33.899, 151.214],
+      ]);
+    }
   });
 
   it('does nothing for itineraries without station connections', async () => {

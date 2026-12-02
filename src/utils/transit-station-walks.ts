@@ -12,23 +12,26 @@ import type {
  * connector edges, and a multimodal itinerary shows it: the "Enter the
  * ... Station" step spans a straight line from the last walkable point to
  * the station's label point (its centroid) and a second straight line onto
- * the platform. Pure pedestrian routing through the same station follows
+ * the platform — sometimes hundreds of meters, sometimes just a hop at a
+ * small station. Pure pedestrian routing through the same station follows
  * the real concourse, so the synthetic geometry is both wrong on the map
- * and wildly wrong in its step length/time (a 317 m teleport can be an
- * 850 m walk).
+ * and wrong in its step length/time (a 317 m teleport can be an 850 m
+ * walk).
  *
  * refineStationWalks swaps those steps out for a really small routing
  * problem: every pedestrian maneuver that directly borders a transit
- * maneuver and contains an implausibly long gap between consecutive shape
- * points is re-routed as a standalone pedestrian-only request between its
- * own endpoints — exactly where the previous maneuver ends and where the
- * transit ride begins (or ended, on the alighting side). Failures
- * (unsnappable platform coordinates, exclude polygons, ...) leave
- * valhalla's synthetic shape in place.
+ * maneuver is re-routed as a standalone pedestrian-only request between
+ * its own endpoints — exactly where the previous maneuver ends and where
+ * the transit ride begins (or ended, on the alighting side). It is meant
+ * to run lazily (the itinerary renders with valhalla's geometry first,
+ * then the improvement patches it), so the extra requests never block a
+ * route. Failures (unsnappable platform coordinates, exclude polygons,
+ * ...) leave valhalla's synthetic shape in place.
  */
 
-/** Consecutive shape points this far apart mark a synthetic connection. */
-const SYNTHETIC_CONNECTION_JUMP_METERS = 50;
+// The floor only skips degenerate zero-length steps; the connection
+// re-route is worthwhile down to the shortest synthetic hop.
+const MIN_CONNECTION_GAP_METERS = 1;
 
 // A re-routed walk longer than this multiple of the replaced teleport (plus
 // a floor) is treated as the re-route wandering off — keep valhalla's shape.
@@ -68,10 +71,8 @@ interface StationConnection {
 
 /**
  * The pedestrian maneuver bordering a transit maneuver is valhalla's station
- * connection (its transit-connector edges make up that entire maneuver), so
- * that is where the teleporting step lives. Walks that merely come near a
- * transit stop — e.g. along a street to a bus stop — have no long gaps and
- * are skipped by the jump check.
+ * connection (its transit-connector edges make up that entire maneuver) —
+ * that is where the synthetic geometry lives, long teleport or short hop.
  */
 const findStationConnections = (leg: Leg): StationConnection[] => {
   const shape = decode(leg.shape, 6);
@@ -82,7 +83,7 @@ const findStationConnections = (leg: Leg): StationConnection[] => {
       leg.maneuvers[index - 1]?.travel_mode === 'transit' ||
       leg.maneuvers[index + 1]?.travel_mode === 'transit';
     if (!bordersTransit) return;
-    if (maxConsecutiveGap(shape, maneuver) < SYNTHETIC_CONNECTION_JUMP_METERS) {
+    if (maxConsecutiveGap(shape, maneuver) < MIN_CONNECTION_GAP_METERS) {
       return;
     }
     const begin = shape[maneuver.begin_shape_index];
@@ -182,9 +183,11 @@ export interface StationWalkOptions {
 }
 
 /**
- * Replaces every synthetic station connection of the response's main trip
- * and alternates with real pedestrian routing. Never throws: a connection
- * that cannot be re-routed keeps valhalla's synthetic geometry.
+ * Replaces every station connection of the response's main trip and
+ * alternates with real pedestrian routing. Connections with identical
+ * endpoints (route variants boarding at the same platform) share one
+ * request. Never throws: a connection that cannot be re-routed keeps
+ * valhalla's synthetic geometry.
  */
 export const refineStationWalks = async (
   response: ValhallaRouteResponse,
@@ -206,17 +209,28 @@ export const refineStationWalks = async (
   );
   if (connections.length === 0) return;
 
-  const walks = await Promise.allSettled(
-    connections.map(({ stationConnection }) =>
-      requestRoute(
+  // One request per distinct connection: the route variants usually share
+  // platforms, and identical from/to pairs return the identical walk.
+  const walkByEndpoint = new Map<string, Promise<ValhallaRouteResponse>>();
+  const walkFor = (connection: StationConnection) => {
+    const key = `${connection.from}|${connection.to}`;
+    let walk = walkByEndpoint.get(key);
+    if (!walk) {
+      walk = requestRoute(
         buildStationWalkRequest({
-          from: stationConnection.from,
-          to: stationConnection.to,
+          from: connection.from,
+          to: connection.to,
           pedestrianCosting: options.pedestrianCosting,
           excludePolygons: options.excludePolygons,
         }).json
-      )
-    )
+      );
+      walkByEndpoint.set(key, walk);
+    }
+    return walk;
+  };
+
+  const walks = await Promise.allSettled(
+    connections.map(({ stationConnection }) => walkFor(stationConnection))
   );
 
   // Later connections first: applying one shifts only the maneuver indices

@@ -128,20 +128,37 @@ async function fetchTransitDirections({
   );
 
   const merged = mergeTransitVariantOutcomes(variantOutcomes);
-
-  // Valhalla teleports the walk legs onto and off of station platforms with
-  // synthetic connector geometry. Re-route those steps as tiny pedestrian-
-  // only requests once per surviving itinerary, before the geometry is
-  // parsed from the shapes.
-  await refineStationWalks(merged, requestRoute, {
-    pedestrianCosting: (
-      settings.costing as { pedestrian?: Record<string, unknown> }
-    ).pedestrian,
-    excludePolygons: settings.directions.exclude_polygons,
-  });
-
   showValhallaWarnings(merged.trip.warnings);
+  // The itinerary renders with valhalla's synthetic station connectors
+  // intact; refineRouteStationWalks patches them once it answers.
   return parseRouteGeometry(merged);
+}
+
+/**
+ * Swaps the synthetic station connectors of a rendered itinerary for real
+ * pedestrian walks once the improvement requests answer, then re-renders.
+ * Guarded: a newer route (another fetch, cleared waypoints) replaces the
+ * results, and a stale patch must not overwrite them.
+ */
+async function refineRouteStationWalks(data: ParsedDirectionsGeometry) {
+  const { settings: rawSettings } = useCommonStore.getState();
+  const settings = filterProfileSettings('transit', rawSettings);
+  try {
+    await refineStationWalks(data, requestRoute, {
+      pedestrianCosting: (
+        settings.costing as { pedestrian?: Record<string, unknown> }
+      ).pedestrian,
+      excludePolygons: settings.directions.exclude_polygons,
+    });
+    if (useDirectionsStore.getState().results.data !== data) return;
+    // The shapes changed after the initial geometry parse — re-parse and
+    // push a fresh reference so the map re-renders.
+    const refined = parseRouteGeometry(data);
+    useDirectionsStore.getState().refineRouteResults({ data: { ...refined } });
+  } catch (error) {
+    // Refinement failures keep valhalla's synthetic geometry silently.
+    console.info('Station-walk refinement failed:', error);
+  }
 }
 
 async function fetchDirections() {
@@ -200,6 +217,10 @@ export function useDirectionsQuery() {
         if (data) {
           receiveRouteResults({ data });
           zoomTo(data.decodedGeometry);
+          if (router.state.location.search.profile === 'transit') {
+            // Improvement requests run after the itinerary renders.
+            void refineRouteStationWalks(data);
+          }
         }
         return data;
       } catch (error) {

@@ -111,6 +111,36 @@ export interface Leg {
   elevation?: number[];
 }
 
+// A scheduled stop of a transit ride (valhalla's transit_info.transit_stops,
+// fed from the baked GTFS). Times are ISO strings with the operator's local
+// offset — e.g. "2026-12-01T14:21+11:00" — so a stop's wall-clock time is
+// the substring at 11..16, never the absolute instant.
+export interface TransitStop {
+  type: string;
+  onestop_id: string;
+  name: string;
+  arrival_date_time?: string;
+  departure_date_time?: string;
+  assumed_schedule?: boolean;
+  lat: number;
+  lon: number;
+}
+
+export interface TransitInfo {
+  onestop_id?: string;
+  short_name?: string;
+  long_name?: string;
+  headsign?: string;
+  color?: number;
+  text_color?: number;
+  description?: string;
+  operator_name?: string;
+  operator_url?: string;
+  /** The ride's stops in order: origin (with departure), intermediates,
+   * destination (with arrival). */
+  transit_stops: TransitStop[];
+}
+
 export interface Maneuver {
   type: number;
   instruction: string;
@@ -134,6 +164,9 @@ export interface Maneuver {
   rough?: boolean;
   toll?: boolean;
   ferry?: boolean;
+  depart_instruction?: string;
+  arrive_instruction?: string;
+  transit_info?: TransitInfo;
 }
 
 export interface Summary {

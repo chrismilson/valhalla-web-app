@@ -70,6 +70,7 @@ interface DirectionsActions {
   toggleShowOnMap: (params: { show: boolean; idx: number }) => void;
   clearRoutes: () => void;
   receiveRouteResults: (params: { data: ParsedDirectionsGeometry }) => void;
+  refineRouteResults: (params: { data: ParsedDirectionsGeometry }) => void;
   receiveGeocodeResults: (params: {
     index: number;
     addresses: ActiveWaypoint[];
@@ -142,6 +143,18 @@ export const useDirectionsStore = create<DirectionsStore>()(
           },
           undefined,
           'receiveRouteResults'
+        ),
+
+      refineRouteResults: ({ data }) =>
+        set(
+          (state) => {
+            // The station-walk refinement improves route geometry after the
+            // itinerary already rendered; swap the refined response in
+            // without disturbing the user's selected route card.
+            state.results.data = data;
+          },
+          undefined,
+          'refineRouteResults'
         ),
 
       receiveGeocodeResults: ({ index, addresses }) =>
