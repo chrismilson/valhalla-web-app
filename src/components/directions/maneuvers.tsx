@@ -14,7 +14,11 @@ import { RouteAttributes } from '@/components/ui/route-attributes';
 import { formatDuration } from '@/utils/date-time';
 import { useDirectionsStore } from '@/stores/directions-store';
 import { getManeuverIcon } from '@/utils/get-maneuver-icon';
-import { formatLength, groupManeuverSteps } from '@/utils/maneuver-steps';
+import {
+  formatLength,
+  groupManeuverSteps,
+  platformFromInstruction,
+} from '@/utils/maneuver-steps';
 
 interface ManeuversProps {
   legs: Leg[];
@@ -44,6 +48,18 @@ const ManeuverMetrics = ({ maneuver }: { maneuver: Maneuver }) => (
   </div>
 );
 
+const stopWithPlatform = (
+  stop: TransitStop,
+  platform: string | undefined
+): string => (platform ? `${stop.name} · Platform ${platform}` : stop.name);
+
+/**
+ * The ride's own summary, always visible: boarding and alighting station
+ * with their platforms, and a vertical ellipsis for the stops in between
+ * (expanded into the intermediate list on click). The stop count follows
+ * valhalla's "(N stops)" instruction convention — stops ridden after
+ * boarding, alighting included.
+ */
 const TransitStops = ({
   maneuver,
   expanded,
@@ -58,33 +74,52 @@ const TransitStops = ({
   const last = stops.at(-1);
   if (!first || !last || stops.length < 2) return null;
 
+  const intermediates = stops.slice(1, -1);
+  const stopCount = stops.length - 1;
+
   return (
-    <>
-      <button
-        onClick={onToggle}
-        className="mt-1 flex items-center gap-1 text-xs text-muted-foreground hover:underline"
-      >
-        {expanded ? (
-          <ChevronDown className="size-3" />
-        ) : (
-          <ChevronRight className="size-3" />
+    <div className="mt-1 text-xs text-muted-foreground">
+      <p>
+        {stopWithPlatform(
+          first,
+          platformFromInstruction(maneuver.depart_instruction)
         )}
-        {first.name} → {last.name}
-      </button>
-      {expanded && (
-        <ul className="mt-1 ml-4 text-xs text-muted-foreground">
-          {stops.map((stop, k) => {
-            const time = stopTime(stop);
-            return (
-              <li key={k}>
-                {time && `${time} · `}
-                {stop.name}
-              </li>
-            );
-          })}
-        </ul>
+      </p>
+      {intermediates.length > 0 && (
+        <>
+          <button
+            onClick={onToggle}
+            className="flex items-center gap-1 hover:underline"
+          >
+            {expanded ? (
+              <ChevronDown className="size-3" />
+            ) : (
+              <ChevronRight className="size-3" />
+            )}
+            ⋮ ({stopCount} {stopCount === 1 ? 'stop' : 'stops'})
+          </button>
+          {expanded && (
+            <ul className="mt-1 ml-4">
+              {intermediates.map((stop, k) => {
+                const time = stopTime(stop);
+                return (
+                  <li key={k}>
+                    {time && `${time} · `}
+                    {stop.name}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
       )}
-    </>
+      <p>
+        {stopWithPlatform(
+          last,
+          platformFromInstruction(maneuver.arrive_instruction)
+        )}
+      </p>
+    </div>
   );
 };
 

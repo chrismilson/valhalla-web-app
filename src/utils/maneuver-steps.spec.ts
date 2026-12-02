@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { formatLength, groupManeuverSteps } from './maneuver-steps';
+import {
+  formatLength,
+  groupManeuverSteps,
+  platformFromInstruction,
+} from './maneuver-steps';
 import type { Maneuver } from '@/components/types';
 
 const maneuver = (over: Partial<Maneuver>): Maneuver => ({
@@ -118,5 +122,35 @@ describe('formatLength', () => {
   it('renders meters below a kilometer and kilometers above', () => {
     expect(formatLength(0.65)).toBe('650m');
     expect(formatLength(1.2)).toBe('1.20km');
+  });
+});
+
+describe('platformFromInstruction', () => {
+  it("extracts the platform from valhalla's transit instructions", () => {
+    expect(
+      platformFromInstruction(
+        'Depart: 14:19 from Central Station, Platform 24.'
+      )
+    ).toBe('24');
+    expect(
+      platformFromInstruction(
+        'Arrive: 14:26 at Kings Cross Station, Platform 2.'
+      )
+    ).toBe('2');
+  });
+
+  it('returns undefined for stops without a platform', () => {
+    expect(
+      platformFromInstruction('Depart: 14:30 from Newtown Station.')
+    ).toBeUndefined();
+    expect(platformFromInstruction(undefined)).toBeUndefined();
+  });
+
+  it('keeps compound platform identifiers intact', () => {
+    expect(
+      platformFromInstruction(
+        'Depart: 14:19 from Central Station, Platform 24/25.'
+      )
+    ).toBe('24/25');
   });
 });

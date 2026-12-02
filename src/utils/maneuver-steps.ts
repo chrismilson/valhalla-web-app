@@ -28,6 +28,16 @@ export const formatLength = (lengthKm: number): string => {
   return `${(lengthMeters / 1000).toFixed(2)}km`;
 };
 
+/**
+ * The platform number of a boarding/alighting stop, taken from valhalla's
+ * "Depart: 14:19 from Central Station, Platform 24." / "Arrive: ..." transit
+ * instructions. Stops without one (bus stops say "Stop 200011", some
+ * stations carry no platform data) return undefined.
+ */
+export const platformFromInstruction = (
+  instruction?: string
+): string | undefined => instruction?.match(/Platform ([^.,]+)/i)?.[1];
+
 /** "Walk to Central Station" / "Walk from Kings Cross Station", falling back
  * to the group's total distance when valhalla carries no stop names. */
 const walkGroupLabel = (
