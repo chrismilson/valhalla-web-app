@@ -21,6 +21,7 @@ import { useDirectionsQuery } from '@/hooks/use-directions-queries';
 import { useIsochronesQuery } from '@/hooks/use-isochrones-queries';
 import { CollapsibleSection } from '@/components/ui/collapsible-section';
 import { ServerSettings } from '@/components/settings-panel/server-settings';
+import { ThemeSetting } from '@/components/theme-setting';
 import { HierarchyLimitsSettings } from '@/components/settings-panel/hierarchy-limits-settings';
 import { MultiSelectSetting } from '../ui/multiselect-setting';
 
@@ -116,6 +117,8 @@ export const SettingsPanel = () => {
         </SheetHeader>
         <div className="px-3 space-y-3">
           <ServerSettings />
+
+          <ThemeSetting />
 
           {hasProfileSettings && (
             <CollapsibleSection

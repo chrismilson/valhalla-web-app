@@ -24,12 +24,15 @@ const assetPath = (path: string) => `${import.meta.env.BASE_URL}${path}`;
 // The only bundled style: protomaps schema, rendered client-side from the
 // maps composition's PMTiles archive (see public/styles/pmtiles.json —
 // source + glyphs + sprites all live on maps.shlappas.com). No external
-// tile/style services.
+// tile/style services. The dark flavor is the same style generated with
+// protomaps' dark palette (public/styles/pmtiles-dark.json); the map picks
+// the flavor matching the active theme.
 export const MAP_STYLES = [
   {
     id: 'pmtiles',
     label: 'Protomaps',
     style: assetPath('styles/pmtiles.json'),
+    darkStyle: assetPath('styles/pmtiles-dark.json'),
   },
 ] as const;
 

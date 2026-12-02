@@ -81,6 +81,27 @@ Server-state lives in TanStack Query. The global `QueryClient` (`src/lib/tanstac
 
 **Transit route options (fan-out)**: valhalla never generates alternates for multimodal — alternate-route generation only exists for the road costings' A* searches, and time-dependent (schedule-driven) searches silently ignore `alternates`. The directions hook therefore fans each transit request out into one request per variant (`TRANSIT_ROUTE_VARIANTS` in `src/utils/transit-route-variants.ts`: Best route / Prefer trains / Prefer buses / Less walking / More walking), merges the distinct itineraries into the native main-trip + `alternates` response shape, and dedupes identical itineraries (signature: vehicles ridden + time + length). Each variant pins only its distinguishing costing knobs on top of the user's settings; failed variants (unsatisfiable preferences, e.g. trains where only buses run) drop out, and the request fails outright only when every variant fails. Variant responses carry their variant id (e.g. `valhalla_directions_transit_trains`), which `RouteCard` maps back to the variant label via `transitRouteLabel()`.
 
+### Theming (dark mode)
+
+`src/index.tsx` mounts `next-themes`' `ThemeProvider` (`attribute="class"`,
+`defaultTheme="system"`), which toggles the `.dark` class from the browser's
+`prefers-color-scheme`; all shadcn `dark:` variants and the dark token set in
+`src/index.css` key off it. A manual light/dark/system override lives in the
+settings panel (`src/components/theme-setting.tsx`). The map basemap follows
+the same resolved theme: the bundled protomaps style has two generated
+flavors (`public/styles/pmtiles.json` / `pmtiles-dark.json`), and
+`MapComponent` swaps between them via `useTheme().resolvedTheme` — the initial
+value is resolved synchronously with `getEffectiveTheme()`
+(`src/utils/theme.ts`) so the first style fetch is already correct. Style
+flavor URLs live in `MAP_STYLES` (`constants.ts`); `getMapStyleUrl` takes the
+flavor. Two things to know:
+
+- The dark flavor needs `assets/sprites/dark{,@2x}{.json,.png}` in the maps
+  bucket (protomaps basemaps-assets sprites), next to the light ones.
+- The tiles tab adds valhalla MVT layers imperatively; a style swap (theme
+  flip) wipes them, so `ValhallaLayersToggle` re-adds source + layers on
+  `styledata` while the toggle was on.
+
 ### Components
 
 - `src/components/map/` — MapLibre map. `index.tsx` is the orchestrator; `parts/` holds map sublayers (route lines, isochrone polygons, hover popups, draw controls, marker icons). `valhalla-layers.ts` defines internal Valhalla edge/node/shortcut/access-restriction MVT layer IDs.

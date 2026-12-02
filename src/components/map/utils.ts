@@ -11,6 +11,7 @@ import {
   CUSTOM_STYLE_STORAGE_KEY,
 } from './constants';
 import type { MapStyleType } from './types';
+import type { ThemeFlavor } from '@/utils/theme';
 
 export const LAST_CENTER_KEY = 'last_center';
 
@@ -19,9 +20,13 @@ export const mapStyleSchema = z.enum([
   'custom',
 ] as unknown as [string, ...string[]]);
 
-export const getMapStyleUrl = (styleId: MapStyleType): string => {
+export const getMapStyleUrl = (
+  styleId: MapStyleType,
+  theme: ThemeFlavor = 'light'
+): string => {
   const found = MAP_STYLES.find((s) => s.id === styleId);
-  return found?.style ?? DEFAULT_MAP_STYLE;
+  if (!found) return DEFAULT_MAP_STYLE;
+  return theme === 'dark' ? found.darkStyle : found.style;
 };
 
 const isBuiltInStyle = (value: unknown): value is MapStyleType =>

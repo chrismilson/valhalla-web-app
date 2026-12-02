@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import ReactDOM from 'react-dom/client';
 import './index.css'; // postCSS import of CSS module
 import { RouterProvider } from '@tanstack/react-router';
+import { ThemeProvider } from 'next-themes';
 import * as TanStackQueryProvider from './lib/tanstack-query/root-provider';
 import { router } from './routes';
 
@@ -21,7 +22,19 @@ if (rootElement && !rootElement.innerHTML) {
   root.render(
     <StrictMode>
       <TanStackQueryProvider.Provider {...TanStackQueryProviderContext}>
-        <RouterProvider router={router} />
+        {/* attribute="class" drives the .dark variant in index.css.
+            defaultTheme="system" follows prefers-color-scheme; users can
+            override light/dark/system from the settings panel. The provider
+            injects a blocking script, so the .dark class lands before the
+            first paint — no light flash for dark-preference users. */}
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          enableSystem
+          disableTransitionOnChange
+        >
+          <RouterProvider router={router} />
+        </ThemeProvider>
       </TanStackQueryProvider.Provider>
     </StrictMode>
   );

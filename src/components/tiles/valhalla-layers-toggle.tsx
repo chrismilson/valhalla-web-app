@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useMap } from 'react-map-gl/maplibre';
-import type { LayerSpecification } from 'maplibre-gl';
+import type { LayerSpecification, Map as MaplibreGLMap } from 'maplibre-gl';
 import { useCommonStore } from '@/stores/common-store';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
@@ -21,6 +21,41 @@ export const ValhallaLayersToggle = ({
   const mapReady = useCommonStore((state) => state.mapReady);
   const [enabled, setEnabled] = useState(false);
 
+  // The valhalla source/layers are added imperatively, so a style swap
+  // (e.g. the theme flipping light ↔ dark, which swaps the basemap style)
+  // wipes them. Track the intended state in a ref and re-add on styledata,
+  // exactly like the toggle-on path below.
+  const enabledRef = useRef(false);
+  const customLayersRef = useRef(customLayers);
+  useEffect(() => {
+    customLayersRef.current = customLayers;
+  }, [customLayers]);
+
+  const addValhallaLayers = (map: MaplibreGLMap) => {
+    if (!map.getSource(VALHALLA_SOURCE_ID)) {
+      map.addSource(VALHALLA_SOURCE_ID, getValhallaSourceSpec());
+    }
+    for (const layer of VALHALLA_LAYERS) {
+      if (!map.getLayer(layer.id)) {
+        map.addLayer(layer);
+      }
+    }
+    for (const entry of customLayersRef.current) {
+      const layerSource =
+        'source' in entry.layer ? entry.layer.source : undefined;
+      if (layerSource === VALHALLA_SOURCE_ID && !map.getLayer(entry.layer.id)) {
+        try {
+          map.addLayer(entry.layer);
+          if (!entry.visible) {
+            map.setLayoutProperty(entry.layer.id, 'visibility', 'none');
+          }
+        } catch {
+          // skip
+        }
+      }
+    }
+  };
+
   useEffect(() => {
     if (!mainMap) return;
 
@@ -28,7 +63,12 @@ export const ValhallaLayersToggle = ({
 
     const handleStyleData = () => {
       const hasSource = !!map.getSource(VALHALLA_SOURCE_ID);
-      setEnabled(hasSource);
+      if (!hasSource && enabledRef.current) {
+        addValhallaLayers(map);
+        setEnabled(true);
+      } else {
+        setEnabled(hasSource);
+      }
     };
 
     handleStyleData();
@@ -43,34 +83,11 @@ export const ValhallaLayersToggle = ({
     if (!mainMap || !mapReady) return;
 
     const map = mainMap.getMap();
+    enabledRef.current = checked;
     setEnabled(checked);
 
     if (checked) {
-      if (!map.getSource(VALHALLA_SOURCE_ID)) {
-        map.addSource(VALHALLA_SOURCE_ID, getValhallaSourceSpec());
-      }
-      for (const layer of VALHALLA_LAYERS) {
-        if (!map.getLayer(layer.id)) {
-          map.addLayer(layer);
-        }
-      }
-      for (const entry of customLayers) {
-        const layerSource =
-          'source' in entry.layer ? entry.layer.source : undefined;
-        if (
-          layerSource === VALHALLA_SOURCE_ID &&
-          !map.getLayer(entry.layer.id)
-        ) {
-          try {
-            map.addLayer(entry.layer);
-            if (!entry.visible) {
-              map.setLayoutProperty(entry.layer.id, 'visibility', 'none');
-            }
-          } catch {
-            // skip
-          }
-        }
-      }
+      addValhallaLayers(map);
     } else {
       for (const layer of VALHALLA_LAYERS) {
         if (map.getLayer(layer.id)) {
@@ -78,7 +95,7 @@ export const ValhallaLayersToggle = ({
         }
       }
 
-      for (const entry of customLayers) {
+      for (const entry of customLayersRef.current) {
         const layerSource =
           'source' in entry.layer ? entry.layer.source : undefined;
         if (

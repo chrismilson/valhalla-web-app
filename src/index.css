@@ -42,6 +42,7 @@
 }
 
 :root {
+  color-scheme: light;
   --radius: 0.625rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.129 0.042 264.695);
@@ -77,6 +78,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --background: oklch(0.129 0.042 264.695);
   --foreground: oklch(0.984 0.003 247.858);
   --card: oklch(0.208 0.042 265.755);
@@ -137,14 +139,70 @@ body {
   }
 }
 
+/* MapLibre chrome, themed via the app's CSS vars. These use `!` because
+   maplibre-gl.css is imported after this file in the bundle graph and its
+   controls hardcode white/black. */
 .maplibregl-popup-content {
-  @apply !rounded-2xl !shadow-xl !p-0;
+  @apply !rounded-2xl !shadow-xl !p-0 !bg-popover !text-popover-foreground;
 }
 
-i.help.grey.icon {
-  color: #9943f5 !important;
+.maplibregl-popup-anchor-top .maplibregl-popup-tip,
+.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
+.maplibregl-popup-anchor-top-right .maplibregl-popup-tip {
+  border-bottom-color: var(--popover) !important;
 }
 
+.maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
+.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
+.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip {
+  border-top-color: var(--popover) !important;
+}
+
+.maplibregl-popup-anchor-left .maplibregl-popup-tip {
+  border-right-color: var(--popover) !important;
+}
+
+.maplibregl-popup-anchor-right .maplibregl-popup-tip {
+  border-left-color: var(--popover) !important;
+}
+
+.maplibregl-ctrl-group {
+  background: var(--background) !important;
+}
+
+.maplibregl-ctrl-group button + button {
+  border-top: 1px solid var(--border) !important;
+}
+
+/* Navigation/geolocate glyphs are black data-URIs — lift them off the dark
+   background. Colored geolocate states (active/error) keep their hue via
+   the hue-rotate; the active blue dot overlay is a separate element. */
+.dark .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+.maplibregl-ctrl-attrib {
+  background-color: color-mix(in oklab, var(--background) 70%, transparent) !important;
+  color: var(--muted-foreground) !important;
+}
+
+.maplibregl-ctrl-attrib.maplibregl-compact {
+  background-color: var(--background) !important;
+  color: var(--muted-foreground) !important;
+}
+
+.maplibregl-ctrl-attrib a {
+  color: var(--muted-foreground) !important;
+}
+
+.maplibregl-ctrl-scale {
+  background-color: color-mix(in oklab, var(--background) 75%, transparent) !important;
+  border-color: var(--muted-foreground) !important;
+  color: var(--muted-foreground) !important;
+}
+
+/* MapLibre's own "cooperative gestures" / canvas styles already adapt;
+   the heightgraph container is themed in the component. */
 
 .valhalla-logo {
   background-image: url('images/valhalla.png');
@@ -152,45 +210,4 @@ i.help.grey.icon {
   width: 100px;
   background-position: center;
   background-repeat: no-repeat;
-}
-
-.ui.checkbox label,
-.ui.checkbox + label,
-.custom-label {
-  font-size: 0.85em;
-  font-weight: bold;
-  color: rgba(0, 0, 0, 0.87);
-}
-
-.ui.toggle.checkbox input:focus:checked ~ .box:before,
-.ui.toggle.checkbox input:focus:checked ~ label:before {
-  background-color: #9943f5 !important;
-}
-
-.ui.toggle.checkbox input:checked ~ .box:before,
-.ui.toggle.checkbox input:checked ~ label:before {
-  background-color: #9943f5 !important;
-}
-
-.ui.toggle.checkbox input:focus:checked ~ .box:before,
-.ui.toggle.checkbox input:focus:checked ~ label:before {
-  background-color: #9943f5 !important;
-}
-
-.ui.form .inline.fields {
-  margin: 0em 0em 0em;
-}
-
-.extra-marker i {
-  font-style: normal;
-  font-size: 12px;
-  font-weight: bold;
-}
-
-.ui.menu .item {
-  width: 50%;
-}
-
-.ui.menu:not(.vertical) .item {
-  justify-content: center;
 }

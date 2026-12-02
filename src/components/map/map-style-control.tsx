@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, memo } from 'react';
 import { LayersIcon } from 'lucide-react';
 import Map, { useMap } from 'react-map-gl/maplibre';
 import type maplibregl from 'maplibre-gl';
+import { useTheme } from 'next-themes';
 import { ControlButton, CustomControl } from './custom-control';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import { CustomStylesDialog } from './custom-styles-dialog';
@@ -100,7 +101,10 @@ export const MapStyleControl = ({
     onStyleChange?.(selectedStyle);
   }, [selectedStyle, onStyleChange]);
 
-  // Memoize the map options to prevent re-creating them on every render
+  const { resolvedTheme } = useTheme();
+
+  // Memoize the map options to prevent re-creating them on every render.
+  // Preview thumbnails follow the active theme flavor.
   const mapOptions = useMemo(() => {
     const options: Array<{
       id: MapStyleType;
@@ -110,7 +114,9 @@ export const MapStyleControl = ({
     }> = MAP_STYLES.map((mapStyle) => ({
       id: mapStyle.id,
       label: mapStyle.label,
-      style: mapStyle.style as unknown as maplibregl.StyleSpecification,
+      style: (resolvedTheme === 'dark'
+        ? mapStyle.darkStyle
+        : mapStyle.style) as unknown as maplibregl.StyleSpecification,
       isSelected: selectedStyle === mapStyle.id,
     }));
 
@@ -124,7 +130,7 @@ export const MapStyleControl = ({
     }
 
     return options;
-  }, [selectedStyle, customStyleData]);
+  }, [selectedStyle, customStyleData, resolvedTheme]);
 
   return (
     <CustomControl position="topRight">
