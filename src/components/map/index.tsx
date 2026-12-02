@@ -16,6 +16,7 @@ import type { MaplibreTerradrawControl } from '@watergis/maplibre-gl-terradraw';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 import { throttle } from 'throttle-debounce';
+import { useTheme } from 'next-themes';
 import {
   getValhallaUrl,
   buildHeightRequest,
@@ -23,6 +24,8 @@ import {
 } from '@/utils/valhalla';
 import { buildHeightgraphData } from '@/utils/heightgraph';
 import { reverse_geocode_place, type PlaceLabel } from '@/utils/photon';
+import type { ThemeFlavor } from '@/utils/theme';
+import { getEffectiveTheme } from '@/utils/theme';
 import HeightGraph from '@/components/heightgraph';
 import { DrawControl } from './draw-control';
 import type { ParsedDirectionsGeometry, Summary } from '@/components/types';
@@ -170,14 +173,29 @@ export const MapComponent = () => {
   const [customStyleData, setCustomStyleData] =
     useState<maplibregl.StyleSpecification | null>(() => getCustomStyle());
 
+  // Theme flavor driving the basemap (light/dark protomaps variant).
+  // resolvedTheme is undefined until next-themes mounts, so the initial
+  // value is resolved synchronously (same logic) to fetch the right style
+  // on the first render.
+  const { resolvedTheme } = useTheme();
+  const [themeFlavor, setThemeFlavor] = useState<ThemeFlavor>(() =>
+    getEffectiveTheme()
+  );
+  useEffect(() => {
+    if (resolvedTheme === 'light' || resolvedTheme === 'dark') {
+      setThemeFlavor(resolvedTheme);
+    }
+  }, [resolvedTheme]);
+
   const resolvedMapStyle = useMemo(() => {
     if (currentMapStyle === 'custom') {
       return customStyleData ?? getMapStyleUrl(DEFAULT_MAP_STYLE_ID);
     }
-    return getMapStyleUrl(currentMapStyle);
+    return getMapStyleUrl(currentMapStyle, themeFlavor);
   }, [
     currentMapStyle,
     customStyleData,
+    themeFlavor,
   ]) as unknown as maplibregl.StyleSpecification;
 
   const mapRef = useRef<MapRef>(null);
@@ -1150,6 +1168,7 @@ export const MapComponent = () => {
                 width={28}
                 height={28}
                 alt="openstreetmap.org link"
+                className="dark:invert"
               />
             }
             onClick={handleOpenOSM}
@@ -1165,7 +1184,13 @@ export const MapComponent = () => {
         <ToolButton
           title="Directions"
           icon={
-            <img src={RoutingIcon} width={42} height={42} alt="Directions" />
+            <img
+              src={RoutingIcon}
+              width={42}
+              height={42}
+              alt="Directions"
+              className="dark:invert"
+            />
           }
           onClick={() => handleNavigateToTab('directions')}
           data-testid="tab-directions-button"
@@ -1173,14 +1198,28 @@ export const MapComponent = () => {
         <ToolButton
           title="Isochrones"
           icon={
-            <img src={IsochronesIcon} width={42} height={42} alt="Isochrones" />
+            <img
+              src={IsochronesIcon}
+              width={42}
+              height={42}
+              alt="Isochrones"
+              className="dark:invert"
+            />
           }
           onClick={() => handleNavigateToTab('isochrones')}
           data-testid="tab-isochrones-button"
         />
         <ToolButton
           title="Tiles"
-          icon={<img src={MvtIcon} width={42} height={42} alt="Tiles" />}
+          icon={
+            <img
+              src={MvtIcon}
+              width={42}
+              height={42}
+              alt="Tiles"
+              className="dark:invert"
+            />
+          }
           onClick={() => handleNavigateToTab('tiles')}
           data-testid="tab-tiles-button"
         />

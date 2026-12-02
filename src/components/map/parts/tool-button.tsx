@@ -29,9 +29,9 @@ export function ToolButton({
       style={{
         width: '42px',
         height: '42px',
-        backgroundColor: '#ffffff',
+        backgroundColor: 'var(--popover)',
         borderRadius: '4px',
-        boxShadow: '0 0 0 2px rgba(0,0,0,0.1)',
+        boxShadow: '0 0 0 2px var(--border)',
         border: 'none',
         cursor: disabled ? 'default' : 'pointer',
         display: 'flex',

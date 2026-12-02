@@ -306,12 +306,18 @@ const HeightGraph: React.FC<HeightGraphProps> = ({
         title="Height Graph"
         icon={
           isExpanded ? (
-            <span style={{ fontSize: '18px' }}>−</span>
+            <span
+              style={{ fontSize: '18px', color: 'var(--foreground)' }}
+              aria-hidden
+            >
+              −
+            </span>
           ) : (
             <img
               src={elevationIcon}
               alt="Height Graph"
               style={{ width: '24px', height: '24px' }}
+              className="dark:invert"
             />
           )
         }
@@ -327,8 +333,9 @@ const HeightGraph: React.FC<HeightGraphProps> = ({
           position: 'absolute',
           bottom: 0,
           right: 0,
-          background: 'white',
-          border: '2px solid rgba(0,0,0,0.2)',
+          background: 'var(--popover)',
+          color: 'var(--popover-foreground)',
+          border: '2px solid var(--border)',
           borderRadius: '4px',
           zIndex: 1000,
           display: isExpanded ? 'block' : 'none',
@@ -363,7 +370,7 @@ const HeightGraph: React.FC<HeightGraphProps> = ({
                       width: '16px',
                       height: '16px',
                       background: value.color,
-                      border: '1px solid #ccc',
+                      border: '1px solid var(--border)',
                     }}
                   />
                   <span>{value.text}</span>
