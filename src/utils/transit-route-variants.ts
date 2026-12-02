@@ -1,4 +1,4 @@
-import type { ParsedDirectionsGeometry } from '@/components/types';
+import type { ValhallaRouteResponse } from '@/components/types';
 
 /**
  * Valhalla returns exactly one itinerary for a multimodal (public transport)
@@ -63,22 +63,22 @@ export const TRANSIT_ROUTE_VARIANTS: TransitRouteVariant[] = [
 export const transitRouteLabel = (id: string | undefined): string | undefined =>
   TRANSIT_ROUTE_VARIANTS.find((variant) => variant.id === id)?.label;
 
-/** One fan-out request's outcome: either the parsed response or its error. */
+/** One fan-out request's outcome: either the raw response or its error. */
 export interface TransitVariantOutcome {
   variant: TransitRouteVariant;
-  response?: ParsedDirectionsGeometry;
+  response?: ValhallaRouteResponse;
   error?: Error;
 }
 
 const hasResponse = (
   outcome: TransitVariantOutcome
 ): outcome is TransitVariantOutcome & {
-  response: ParsedDirectionsGeometry;
+  response: ValhallaRouteResponse;
 } => outcome.response !== undefined;
 
 // Two variants that found the same itinerary collapse into one card: the
 // sequence of transit vehicles ridden plus travel time and distance.
-const itinerarySignature = (response: ParsedDirectionsGeometry): string => {
+const itinerarySignature = (response: ValhallaRouteResponse): string => {
   const vehiclesRidden = response.trip.legs.flatMap((leg) =>
     leg.maneuvers
       .filter((maneuver) => maneuver.travel_mode === 'transit')
@@ -100,7 +100,7 @@ const itinerarySignature = (response: ParsedDirectionsGeometry): string => {
  */
 export const mergeTransitVariantOutcomes = (
   outcomes: TransitVariantOutcome[]
-): ParsedDirectionsGeometry => {
+): ValhallaRouteResponse => {
   const successes = outcomes.filter(hasResponse);
 
   if (successes.length === 0) {
@@ -110,7 +110,7 @@ export const mergeTransitVariantOutcomes = (
     );
   }
 
-  const itinerariesBySignature = new Map<string, ParsedDirectionsGeometry>();
+  const itinerariesBySignature = new Map<string, ValhallaRouteResponse>();
   for (const { variant, response } of successes) {
     // Pin the variant id on the response: it keys the route cards and maps a
     // response back to its variant label regardless of what valhalla echoed.

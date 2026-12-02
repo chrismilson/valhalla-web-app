@@ -1,3 +1,36 @@
+const encodeValue = (value: number) => {
+  // Zigzag-encode, then chunk into 5-bit groups, least significant first.
+  let zigzag = value < 0 ? ~(value << 1) : value << 1;
+  let encoded = '';
+  while (zigzag >= 0x20) {
+    encoded += String.fromCharCode((0x20 | (zigzag & 0x1f)) + 63);
+    zigzag >>= 5;
+  }
+  return encoded + String.fromCharCode(zigzag + 63);
+};
+
+export const encode = (
+  coordinates: number[][],
+  precision: number = 6
+): string => {
+  const factor = Math.pow(10, precision);
+  let previousLat = 0;
+  let previousLng = 0;
+  let encoded = '';
+
+  for (const [lat, lng] of coordinates) {
+    // Deltas are encoded on the rounded integers, not on the float deltas.
+    const latValue = Math.round(lat! * factor);
+    const lngValue = Math.round(lng! * factor);
+    encoded += encodeValue(latValue - previousLat);
+    encoded += encodeValue(lngValue - previousLng);
+    previousLat = latValue;
+    previousLng = lngValue;
+  }
+
+  return encoded;
+};
+
 export const decode = (str: string, precision: number = 6) => {
   // Handle invalid inputs
   if (!str || typeof str !== 'string') {

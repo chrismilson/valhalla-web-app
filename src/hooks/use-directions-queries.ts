@@ -18,6 +18,7 @@ import {
   mergeTransitVariantOutcomes,
   type TransitVariantOutcome,
 } from '@/utils/transit-route-variants';
+import { refineStationWalks } from '@/utils/transit-station-walks';
 import { forward_geocode, parseGeocodeResponse } from '@/utils/photon';
 import { filterProfileSettings } from '@/utils/filter-profile-settings';
 import { getDirectionsLanguage } from '@/utils/directions-language';
@@ -106,7 +107,7 @@ async function fetchTransitDirections({
 
         try {
           const routeResponse = await requestRoute(valhallaRequest.json);
-          return { variant, response: parseRouteGeometry(routeResponse) };
+          return { variant, response: routeResponse };
         } catch (variantError) {
           // A biased variant can be unsatisfiable (e.g. "Prefer trains" where
           // only buses run) — it just drops out of the offered options.
@@ -128,7 +129,42 @@ async function fetchTransitDirections({
 
   const merged = mergeTransitVariantOutcomes(variantOutcomes);
   showValhallaWarnings(merged.trip.warnings);
-  return merged;
+  // The itinerary renders with valhalla's synthetic station connectors
+  // intact; refineRouteStationWalks patches them once it answers.
+  return parseRouteGeometry(merged);
+}
+
+/**
+ * Swaps the synthetic station connectors of a rendered itinerary for real
+ * pedestrian walks once the improvement requests answer, then re-renders.
+ * Guarded: a newer route (another fetch, cleared waypoints) replaces the
+ * results, and a stale patch must not overwrite them.
+ */
+async function refineRouteStationWalks(
+  data: ParsedDirectionsGeometry,
+  stored: ParsedDirectionsGeometry
+) {
+  const { settings: rawSettings } = useCommonStore.getState();
+  const settings = filterProfileSettings('transit', rawSettings);
+  try {
+    await refineStationWalks(data, requestRoute, {
+      pedestrianCosting: (
+        settings.costing as { pedestrian?: Record<string, unknown> }
+      ).pedestrian,
+      excludePolygons: settings.directions.exclude_polygons,
+    });
+    if (useDirectionsStore.getState().results.data !== stored) return;
+    // The shapes changed after the initial geometry parse — re-parse and
+    // push a fresh (deep) copy: the store freezes what it keeps, and the
+    // working response must stay mutable for a later refinement.
+    const refined = parseRouteGeometry(data);
+    useDirectionsStore.getState().refineRouteResults({
+      data: structuredClone(refined),
+    });
+  } catch (error) {
+    // Refinement failures keep valhalla's synthetic geometry silently.
+    console.info('Station-walk refinement failed:', error);
+  }
 }
 
 async function fetchDirections() {
@@ -185,8 +221,17 @@ export function useDirectionsQuery() {
       try {
         const data = await fetchDirections();
         if (data) {
-          receiveRouteResults({ data });
+          // The directions store's immer middleware deep-freezes whatever
+          // it stores, and the lazy station-walk refinement mutates the
+          // response after the itinerary renders — hand the store a copy
+          // and keep the working response mutable.
+          const stored = structuredClone(data);
+          receiveRouteResults({ data: stored });
           zoomTo(data.decodedGeometry);
+          if (router.state.location.search.profile === 'transit') {
+            // Improvement requests run after the itinerary renders.
+            void refineRouteStationWalks(data, stored);
+          }
         }
         return data;
       } catch (error) {
