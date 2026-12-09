@@ -9,8 +9,6 @@ import {
   Popup,
   type MapRef,
   NavigationControl,
-  GeolocateControl,
-  type GeolocateErrorEvent,
 } from 'react-map-gl/maplibre';
 import type { MaplibreTerradrawControl } from '@watergis/maplibre-gl-terradraw';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -53,6 +51,7 @@ import { BrandLogos } from './parts/brand-logos';
 import { MapInfoPopup } from './parts/map-info-popup';
 import { SearchThisArea } from './parts/search-this-area';
 import { MapSearch } from './parts/map-search';
+import { DawarichLocate } from './parts/dawarich-locate';
 import { MapContextMenu } from './parts/map-context-menu';
 import { RouteHoverPopup } from './parts/route-hover-popup';
 import { TilesInfoPopup } from './parts/tiles-info-popup';
@@ -63,7 +62,7 @@ import {
   VALHALLA_ACCESS_RESTRICTIONS_PERMANENT_LAYER_ID,
   VALHALLA_ACCESS_RESTRICTIONS_TIMED_LAYER_ID,
 } from '@/components/tiles/valhalla-layers';
-import { MarkerIcon, type MarkerColor } from './parts/marker-icon';
+import { MarkerIcon, MarkerDot, type MarkerColor } from './parts/marker-icon';
 
 // PMTiles protocol: the basemap source is a single pmtiles archive fetched by
 // HTTP range requests (see public/styles/pmtiles.json). Must run before the
@@ -79,6 +78,9 @@ import { useDirectionsStore } from '@/stores/directions-store';
 import { useIsochronesStore } from '@/stores/isochrones-store';
 import { useSearchAreaStore } from '@/stores/search-area-store';
 import { useMapSearchStore } from '@/stores/map-search-store';
+import { useDawarichLocationsQuery } from '@/hooks/use-dawarich-queries';
+import type { LastKnownLocation } from '@/utils/dawarich';
+import { formatDistanceToNow } from 'date-fns';
 import {
   useDirectionsQuery,
   useSetWaypointFromCoords,
@@ -87,13 +89,12 @@ import {
   useIsochronesQuery,
   useReverseGeocodeIsochrones,
 } from '@/hooks/use-isochrones-queries';
-import { toast } from 'sonner';
 
 interface MarkerData {
   id: string;
   lng: number;
   lat: number;
-  type: 'waypoint' | 'isocenter' | 'candidate' | 'search';
+  type: 'waypoint' | 'isocenter' | 'candidate' | 'search' | 'dawarich';
   /** Which feature a candidate belongs to (the tab pickers vs the search tool). */
   source?: 'search';
   index?: number;
@@ -104,6 +105,20 @@ interface MarkerData {
   /** Index of the geocode result within its waypoint's result list. */
   addressindex?: number;
 }
+
+// Dot colors for Dawarich markers, one person each: blue anchors the key
+// owner, family members take the rest in stable id order (cycling when a
+// family outgrows the palette).
+const DAWARICH_MARKER_COLORS: MarkerColor[] = [
+  'blue',
+  'green',
+  'purple',
+  'red',
+  'orange',
+  'teal',
+  'pink',
+  'grey',
+];
 
 export const MapComponent = () => {
   const { activeTab } = useParams({ from: '/$activeTab' });
@@ -147,6 +162,7 @@ export const MapComponent = () => {
 
   const { refetch: refetchDirections } = useDirectionsQuery();
   const { refetch: refetchIsochrones } = useIsochronesQuery();
+  const dawarichLocations = useDawarichLocationsQuery();
   const { setWaypointFromCoords } = useSetWaypointFromCoords();
   const { reverseGeocode: reverseGeocodeIsochrones } =
     useReverseGeocodeIsochrones();
@@ -313,6 +329,35 @@ export const MapComponent = () => {
     const osmURL = `https://www.openstreetmap.org/#map=${zoom}/${lat}/${lng}`;
     window.open(osmURL, '_blank');
   }, []);
+
+  // Camera move for the Dawarich locate button: fly to the owner's last
+  // point when there is one, otherwise frame everyone (single member without
+  // own data, or a spread family).
+  const flyToDawarichLocations = useCallback(
+    (locations: LastKnownLocation[]) => {
+      if (!mapRef.current || locations.length === 0) return;
+
+      if (locations.length === 1) {
+        const location = locations[0]!;
+        mapRef.current.flyTo({
+          center: [location.longitude, location.latitude],
+          zoom: 14,
+        });
+        return;
+      }
+
+      const first = locations[0]!;
+      const bounds = locations.reduce(
+        (acc, location) => acc.extend([location.longitude, location.latitude]),
+        new maplibregl.LngLatBounds(
+          [first.longitude, first.latitude],
+          [first.longitude, first.latitude]
+        )
+      );
+      mapRef.current.fitBounds(bounds, { padding: 80, maxZoom: 14 });
+    },
+    []
+  );
 
   const handleNavigateToTab = useCallback(
     (tab: string) => {
@@ -580,8 +625,47 @@ export const MapComponent = () => {
       }
     });
 
+    // Dawarich last-known locations (self + family members): shown on every
+    // tab once fetched, as dots centered on the fix (MarkerDot). The hover
+    // tooltip names the person and clicking one flies to it. Never
+    // draggable, and excluded from fitBounds (the locate button moves the
+    // camera itself).
+    // Per-person colors: "You" anchors on blue; family members take the
+    // remaining palette colors in stable id order, so each person keeps
+    // their own color across reloads and API orderings. A family larger
+    // than the member palette cycles it.
+    const memberIds = (dawarichLocations.data ?? [])
+      .filter((location) => location.id !== 'self')
+      .map((location) => location.id)
+      .sort();
+    const dawarichColorFor = (location: LastKnownLocation): MarkerColor => {
+      if (location.id === 'self') return DAWARICH_MARKER_COLORS[0] ?? 'blue';
+      const index = memberIds.indexOf(location.id);
+      const paletteSize = DAWARICH_MARKER_COLORS.length - 1;
+      return DAWARICH_MARKER_COLORS[1 + (index % paletteSize)] ?? 'grey';
+    };
+    dawarichLocations.data?.forEach((location) => {
+      newMarkers.push({
+        id: `dawarich-${location.id}`,
+        lng: location.longitude,
+        lat: location.latitude,
+        type: 'dawarich',
+        title: `${location.name} · ${formatDistanceToNow(
+          new Date(location.timestamp * 1000),
+          { addSuffix: true }
+        )}`,
+        color: dawarichColorFor(location),
+      });
+    });
+
     return newMarkers;
-  }, [waypoints, geocodeResults, activeTab, searchGeocodeResults]);
+  }, [
+    waypoints,
+    geocodeResults,
+    activeTab,
+    searchGeocodeResults,
+    dawarichLocations.data,
+  ]);
 
   // Clicking a candidate marker selects that geocode result, mirroring what
   // picking the same entry in the search dropdown does.
@@ -1035,16 +1119,6 @@ export const MapComponent = () => {
     setRouteHoverPopup(null);
   }, []);
 
-  const handleGeolocateError = useCallback((error: GeolocateErrorEvent) => {
-    let defaultMessage = "We couldn't get your location. Please try again.";
-    if (error.PERMISSION_DENIED) {
-      defaultMessage =
-        "We couldn't get your location. Please check your browser settings and allow location access.";
-    }
-
-    toast.error(defaultMessage);
-  }, []);
-
   return (
     <>
       <Map
@@ -1080,7 +1154,7 @@ export const MapComponent = () => {
         id="mainMap"
       >
         <NavigationControl />
-        <GeolocateControl onError={handleGeolocateError} />
+        <DawarichLocate flyToLocations={flyToDawarichLocations} />
         <DrawControl onUpdate={updateExcludePolygons} controlRef={drawRef} />
         <MapStyleControl
           customStyleData={customStyleData}
@@ -1094,11 +1168,15 @@ export const MapComponent = () => {
         <SearchThisArea />
         {markers.map((marker) => (
           <Marker
-            anchor="bottom"
+            anchor={marker.type === 'dawarich' ? 'center' : 'bottom'}
             key={marker.id}
             longitude={marker.lng}
             latitude={marker.lat}
-            draggable={marker.type !== 'candidate' && marker.type !== 'search'}
+            draggable={
+              marker.type !== 'candidate' &&
+              marker.type !== 'search' &&
+              marker.type !== 'dawarich'
+            }
             onDragStart={() => {
               isDraggingMarkerRef.current = true;
               setRouteHoverPopup(null);
@@ -1115,16 +1193,29 @@ export const MapComponent = () => {
               }
             }}
           >
-            <MarkerIcon
-              color={marker.color!}
-              number={marker.number}
-              variant={marker.type === 'candidate' ? 'candidate' : undefined}
-              onClick={
-                marker.type === 'candidate'
-                  ? () => handleCandidateSelect(marker)
-                  : undefined
-              }
-            />
+            {marker.type === 'dawarich' ? (
+              <MarkerDot
+                color={marker.color!}
+                title={marker.title}
+                onClick={() => {
+                  const location = dawarichLocations.data?.find(
+                    (entry) => `dawarich-${entry.id}` === marker.id
+                  );
+                  if (location) flyToDawarichLocations([location]);
+                }}
+              />
+            ) : (
+              <MarkerIcon
+                color={marker.color!}
+                number={marker.number}
+                variant={marker.type === 'candidate' ? 'candidate' : undefined}
+                onClick={
+                  marker.type === 'candidate'
+                    ? () => handleCandidateSelect(marker)
+                    : undefined
+                }
+              />
+            )}
           </Marker>
         ))}
 

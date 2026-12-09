@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MapComponent } from './index';
+import { formatDistanceToNow } from 'date-fns';
 
 const mockToast = vi.hoisted(() => ({
   error: vi.fn(),
@@ -96,30 +97,19 @@ vi.mock('react-map-gl/maplibre', async () => {
         );
       }
     ),
-    Marker: vi.fn(({ children, longitude, latitude }) => (
-      <div data-testid="marker" data-lng={longitude} data-lat={latitude}>
+    Marker: vi.fn(({ children, longitude, latitude, anchor }) => (
+      <div
+        data-testid="marker"
+        data-lng={longitude}
+        data-lat={latitude}
+        data-anchor={anchor}
+      >
         {children}
       </div>
     )),
     Popup: vi.fn(({ children }) => <div data-testid="popup">{children}</div>),
     NavigationControl: vi.fn(() => (
       <div data-testid="navigation-control">Nav</div>
-    )),
-    GeolocateControl: vi.fn(({ onError }) => (
-      <div data-testid="geolocate-control">
-        <button
-          data-testid="trigger-geolocate-error"
-          onClick={() => onError?.({ PERMISSION_DENIED: false })}
-        >
-          Trigger Error
-        </button>
-        <button
-          data-testid="trigger-geolocate-permission-denied"
-          onClick={() => onError?.({ PERMISSION_DENIED: true })}
-        >
-          Trigger Permission Denied
-        </button>
-      </div>
     )),
     useMap: vi.fn(() => ({ current: mockMapRef })),
   };
@@ -211,6 +201,34 @@ vi.mock('@/hooks/use-isochrones-queries', () => ({
   useReverseGeocodeIsochrones: vi.fn(() => ({
     reverseGeocode: vi.fn().mockResolvedValue([]),
   })),
+}));
+
+const mockDawarichLocationsQuery = vi.hoisted(() =>
+  vi.fn(
+    (): {
+      data:
+        | {
+            id: string;
+            name: string;
+            latitude: number;
+            longitude: number;
+            timestamp: number;
+          }[]
+        | undefined;
+    } => ({
+      data: undefined,
+    })
+  )
+);
+
+vi.mock('@/hooks/use-dawarich-queries', () => ({
+  useDawarichLocationsQuery: mockDawarichLocationsQuery,
+}));
+
+vi.mock('./parts/dawarich-locate', () => ({
+  DawarichLocate: vi.fn(() => (
+    <div data-testid="dawarich-locate">Dawarich Locate</div>
+  )),
 }));
 
 vi.mock('./map-style-control', () => ({
@@ -339,6 +357,7 @@ describe('MapComponent', () => {
     );
 
     vi.clearAllMocks();
+    mockDawarichLocationsQuery.mockReturnValue({ data: undefined });
     mockUseDirectionsStore.mockImplementation((selector) =>
       selector(createMockDirectionsState())
     );
@@ -365,9 +384,9 @@ describe('MapComponent', () => {
     expect(screen.getByTestId('navigation-control')).toBeInTheDocument();
   });
 
-  it('should render geolocate control', () => {
+  it('should render the dawarich locate control', () => {
     render(<MapComponent />);
-    expect(screen.getByTestId('geolocate-control')).toBeInTheDocument();
+    expect(screen.getByTestId('dawarich-locate')).toBeInTheDocument();
   });
 
   it('should render draw control', () => {
@@ -691,32 +710,6 @@ describe('MapComponent', () => {
     expect(screen.queryByTestId('map-info-popup')).not.toBeInTheDocument();
 
     vi.useRealTimers();
-  });
-
-  describe('GeolocateControl error handling', () => {
-    it('should show default error toast when geolocate fails', async () => {
-      const user = userEvent.setup();
-      render(<MapComponent />);
-
-      await user.click(screen.getByTestId('trigger-geolocate-error'));
-
-      expect(mockToast.error).toHaveBeenCalledWith(
-        "We couldn't get your location. Please try again."
-      );
-    });
-
-    it('should show permission denied error toast when location permission is denied', async () => {
-      const user = userEvent.setup();
-      render(<MapComponent />);
-
-      await user.click(
-        screen.getByTestId('trigger-geolocate-permission-denied')
-      );
-
-      expect(mockToast.error).toHaveBeenCalledWith(
-        "We couldn't get your location. Please check your browser settings and allow location access."
-      );
-    });
   });
 
   describe('double-click and double-tap behavior', () => {
@@ -1198,6 +1191,104 @@ describe('MapComponent', () => {
       // Search selection never touches the tab queries.
       expect(mockDirectionsRefetch).not.toHaveBeenCalled();
       expect(mockIsochronesRefetch).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('dawarich markers', () => {
+    const dawarichLocation = (
+      id: string,
+      name: string,
+      timestamp: number,
+      lat = 52.48,
+      lng = 13.42
+    ) => ({ id, name, latitude: lat, longitude: lng, timestamp });
+
+    const titleFor = (name: string, timestamp: number) =>
+      `${name} · ${formatDistanceToNow(new Date(timestamp * 1000), {
+        addSuffix: true,
+      })}`;
+
+    it('renders fetched locations as dot markers centered on the fix, with a hover tooltip and no annotation', () => {
+      mockDawarichLocationsQuery.mockReturnValue({
+        data: [dawarichLocation('self', 'You', 1760000000)],
+      });
+
+      render(<MapComponent />);
+
+      const title = titleFor('You', 1760000000);
+
+      const dot = screen.getByLabelText(title);
+      expect(dot).toHaveAttribute('title', title);
+      expect(dot).toHaveAttribute('data-testid', 'marker-dot');
+      // Solid dot inside a wider translucent halo, colored blue.
+      expect(dot.querySelector('svg')).toHaveClass('fill-[#007bff]');
+      expect(dot.querySelectorAll('circle')).toHaveLength(2);
+      // Centered on the fix (not bottom-anchored like the waypoint pins).
+      const marker = dot.closest('[data-testid="marker"]')!;
+      expect(marker).toHaveAttribute('data-lng', '13.42');
+      expect(marker).toHaveAttribute('data-lat', '52.48');
+      expect(marker).toHaveAttribute('data-anchor', 'center');
+      // No number/initial annotation on the marker.
+      expect(dot.textContent).toBe('');
+    });
+
+    it('colors each person differently: blue for self, members by stable id order', () => {
+      // Listed unsorted on purpose: colors must follow the sorted ids, not
+      // the API's ordering.
+      mockDawarichLocationsQuery.mockReturnValue({
+        data: [
+          dawarichLocation('self', 'You', 1760000000),
+          dawarichLocation('member-7', 'Sam', 1760000500, 52.49, 13.43),
+          dawarichLocation('member-2', 'Alex', 1760000100, 52.47, 13.41),
+        ],
+      });
+
+      render(<MapComponent />);
+
+      const classOf = (name: string, timestamp: number) =>
+        screen
+          .getByLabelText(titleFor(name, timestamp))
+          .querySelector('svg')!
+          .getAttribute('class')!;
+
+      // Self anchors on blue; members take the next palette colors in
+      // sorted-id order (member-2 before member-7), regardless of the
+      // order dawarich returned them.
+      expect(classOf('You', 1760000000)).toContain('fill-[#007bff]');
+      expect(classOf('Alex', 1760000100)).toContain('fill-[#28a745]');
+      expect(classOf('Sam', 1760000500)).toContain('fill-[#6f42c1]');
+    });
+
+    it('cycles the palette when a family outgrows it', () => {
+      mockDawarichLocationsQuery.mockReturnValue({
+        data: [
+          dawarichLocation('self', 'You', 1760000000),
+          ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) =>
+            dawarichLocation(`member-${n}`, `Member ${n}`, 1760000000 + n)
+          ),
+        ],
+      });
+
+      render(<MapComponent />);
+
+      // 8 member slots, 7 member colors: the 8th member (sorted last,
+      // member-8) wraps back onto the first member color.
+      const first = screen
+        .getByLabelText(titleFor('Member 1', 1760000001))
+        .querySelector('svg')!
+        .getAttribute('class')!;
+      const eighth = screen
+        .getByLabelText(titleFor('Member 8', 1760000008))
+        .querySelector('svg')!
+        .getAttribute('class')!;
+      expect(first).toContain('fill-[#28a745]');
+      expect(eighth).toContain('fill-[#28a745]');
+    });
+
+    it('renders no dawarich markers while no locations are loaded', () => {
+      render(<MapComponent />);
+
+      expect(screen.queryByTestId('marker-dot')).not.toBeInTheDocument();
     });
   });
 

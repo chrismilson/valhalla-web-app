@@ -40,6 +40,16 @@ export default defineConfig({
     host: '0.0.0.0',
     port: 3000,
     open: true,
+    // Dev-server proxy for the same-origin API paths. Production serves the
+    // bundle from maps.shlappas.com where envoy routes /dawarich to the
+    // dawarich service (see the maps composition's services_route); locally
+    // the relative URL would otherwise hit the vite server itself.
+    proxy: {
+      '/dawarich': {
+        target: 'https://dawarich.shlappas.com',
+        changeOrigin: true,
+      },
+    },
   },
   build: {
     outDir: 'build',

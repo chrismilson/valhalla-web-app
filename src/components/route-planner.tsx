@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { DirectionsControl } from './directions/directions';
 import { IsochronesControl } from './isochrones/isochrones';
 import { DataInfoTable } from './data-info-table';
+import { LocationsPanel } from './locations/locations-panel';
 
 const TilesControl = lazy(() =>
   import('./tiles/tiles').then((module) => ({ default: module.TilesControl }))
@@ -37,6 +38,10 @@ const TAB_CONFIG = {
   tiles: {
     title: 'Tiles',
     description: 'View and manage map tiles',
+  },
+  locations: {
+    title: 'Locations',
+    description: 'Location settings, e.g. the Dawarich API key',
   },
 } as const;
 
@@ -109,6 +114,9 @@ export const RoutePlanner = () => {
               <TabsTrigger value="tiles" data-testid="tiles-tab-button">
                 Tiles
               </TabsTrigger>
+              <TabsTrigger value="locations" data-testid="locations-tab-button">
+                Locations
+              </TabsTrigger>
             </TabsList>
             <Button
               variant="ghost"
@@ -146,6 +154,9 @@ export const RoutePlanner = () => {
             <Suspense fallback={<div>Loading...</div>}>
               <TilesControl />
             </Suspense>
+          </TabsContent>
+          <TabsContent value="locations" className="flex flex-col gap-3 px-2">
+            <LocationsPanel />
           </TabsContent>
 
           {activeTab !== 'tiles' && (

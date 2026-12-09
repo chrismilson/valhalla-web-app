@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Waypoint } from './waypoint-item';
 
@@ -9,10 +9,23 @@ const mockDoRemoveWaypoint = vi.fn();
 const mockRefetchDirections = vi.fn();
 const mockSetWaypointFromCoords = vi.fn().mockResolvedValue([]);
 const mockFlyTo = vi.fn();
-const { mockToastError } = vi.hoisted(() => ({ mockToastError: vi.fn() }));
+const mockDawarichLocate = vi.hoisted(() => vi.fn());
+const mockReverseGeocode = vi.hoisted(() => vi.fn());
+const { mockToastError, mockToastInfo } = vi.hoisted(() => ({
+  mockToastError: vi.fn(),
+  mockToastInfo: vi.fn(),
+}));
 
 vi.mock('sonner', () => ({
-  toast: { error: mockToastError },
+  toast: { error: mockToastError, info: mockToastInfo },
+}));
+
+vi.mock('@/utils/photon', () => ({
+  reverse_geocode: mockReverseGeocode,
+}));
+
+vi.mock('@/hooks/use-dawarich-queries', () => ({
+  useDawarichLocate: vi.fn(() => mockDawarichLocate),
 }));
 
 vi.mock('react-map-gl/maplibre', () => ({
@@ -238,96 +251,127 @@ describe('Waypoint', () => {
     });
   });
 
-  describe('use current location button', () => {
-    const originalGeolocation = navigator.geolocation;
-
-    afterEach(() => {
-      Object.defineProperty(navigator, 'geolocation', {
-        configurable: true,
-        value: originalGeolocation,
-      });
+  describe('use current location button (Dawarich)', () => {
+    beforeEach(() => {
+      mockSetWaypointFromCoords.mockClear().mockResolvedValue([]);
+      mockReverseGeocode.mockReset();
     });
 
-    const stubGeolocation = (
-      getCurrentPosition: Geolocation['getCurrentPosition']
-    ) => {
-      Object.defineProperty(navigator, 'geolocation', {
-        configurable: true,
-        value: { getCurrentPosition },
-      });
-    };
-
-    it('sets the waypoint from coords on success and refetches directions', async () => {
-      stubGeolocation((success) => {
-        success({
-          coords: { longitude: 13.4, latitude: 52.5 },
-        } as GeolocationPosition);
+    it('sets the waypoint from the single dawarich location, labelled by photon', async () => {
+      mockDawarichLocate.mockResolvedValueOnce([
+        {
+          id: 'self',
+          name: 'You',
+          latitude: 52.5,
+          longitude: 13.4,
+          timestamp: 1760000000,
+        },
+      ]);
+      mockReverseGeocode.mockResolvedValueOnce({
+        data: [{ display_name: 'Somewhere, Berlin, Germany' }],
       });
       const user = userEvent.setup();
       render(<Waypoint id="wp-1" index={0} />);
 
       await user.click(screen.getByTestId('use-current-location-button'));
 
-      expect(mockSetWaypointFromCoords).toHaveBeenCalledWith(13.4, 52.5, 0);
+      await waitFor(() => {
+        expect(mockSetWaypointFromCoords).toHaveBeenCalledWith(13.4, 52.5, 0, {
+          name: 'Somewhere, Berlin, Germany',
+        });
+      });
       expect(mockRefetchDirections).toHaveBeenCalled();
       expect(mockToastError).not.toHaveBeenCalled();
     });
 
-    it('shows the permission-denied toast when access is blocked', async () => {
-      stubGeolocation((_success, error) => {
-        error?.({
-          code: 1,
-          PERMISSION_DENIED: 1,
-          POSITION_UNAVAILABLE: 2,
-          TIMEOUT: 3,
-          message: '',
-        } as GeolocationPositionError);
+    it('falls back to raw coordinates when photon fails', async () => {
+      mockDawarichLocate.mockResolvedValueOnce([
+        {
+          id: 'self',
+          name: 'You',
+          latitude: 52.5,
+          longitude: 13.4,
+          timestamp: 1760000000,
+        },
+      ]);
+      mockReverseGeocode.mockRejectedValueOnce(new Error('geocoder down'));
+      const user = userEvent.setup();
+      render(<Waypoint id="wp-1" index={0} />);
+
+      await user.click(screen.getByTestId('use-current-location-button'));
+
+      await waitFor(() => {
+        expect(mockSetWaypointFromCoords).toHaveBeenCalledWith(13.4, 52.5, 0, {
+          name: undefined,
+        });
+      });
+    });
+
+    it('asks which person to use when dawarich returns several', async () => {
+      mockDawarichLocate.mockResolvedValueOnce([
+        {
+          id: 'self',
+          name: 'You',
+          latitude: 52.5,
+          longitude: 13.4,
+          timestamp: 1760000000,
+        },
+        {
+          id: 'member-7',
+          name: 'Sam',
+          latitude: -36.85,
+          longitude: 174.76,
+          timestamp: 1760001000,
+        },
+      ]);
+      mockReverseGeocode.mockResolvedValue({
+        data: [{ display_name: 'Auckland, New Zealand' }],
       });
       const user = userEvent.setup();
       render(<Waypoint id="wp-1" index={0} />);
 
       await user.click(screen.getByTestId('use-current-location-button'));
 
-      expect(mockToastError).toHaveBeenCalledWith(
-        "We couldn't get your location. Please check your browser settings and allow location access."
-      );
+      const picker = await screen.findByTestId('dawarich-location-picker');
+      expect(picker).toBeInTheDocument();
+      await user.click(screen.getByTestId('dawarich-location-member-7'));
+
+      await waitFor(() => {
+        expect(mockSetWaypointFromCoords).toHaveBeenCalledWith(
+          174.76,
+          -36.85,
+          0,
+          { name: 'Auckland, New Zealand' }
+        );
+      });
+      expect(mockRefetchDirections).toHaveBeenCalled();
+    });
+
+    it('toasts when dawarich has no locations', async () => {
+      mockDawarichLocate.mockResolvedValueOnce([]);
+      const user = userEvent.setup();
+      render(<Waypoint id="wp-1" index={0} />);
+
+      await user.click(screen.getByTestId('use-current-location-button'));
+
+      await waitFor(() => {
+        expect(mockToastInfo).toHaveBeenCalledWith(
+          'Dawarich has no locations for you yet.'
+        );
+      });
       expect(mockSetWaypointFromCoords).not.toHaveBeenCalled();
     });
 
-    it('shows the generic toast for non-permission errors', async () => {
-      stubGeolocation((_success, error) => {
-        error?.({
-          code: 3,
-          PERMISSION_DENIED: 1,
-          POSITION_UNAVAILABLE: 2,
-          TIMEOUT: 3,
-          message: '',
-        } as GeolocationPositionError);
-      });
+    it('does nothing when locate aborts (no key → settings tab)', async () => {
+      mockDawarichLocate.mockResolvedValueOnce(null);
       const user = userEvent.setup();
       render(<Waypoint id="wp-1" index={0} />);
 
       await user.click(screen.getByTestId('use-current-location-button'));
 
-      expect(mockToastError).toHaveBeenCalledWith(
-        "We couldn't get your location. Please try again."
-      );
-    });
-
-    it('shows an error when the browser has no geolocation API', async () => {
-      Object.defineProperty(navigator, 'geolocation', {
-        configurable: true,
-        value: undefined,
-      });
-      const user = userEvent.setup();
-      render(<Waypoint id="wp-1" index={0} />);
-
-      await user.click(screen.getByTestId('use-current-location-button'));
-
-      expect(mockToastError).toHaveBeenCalledWith(
-        "Your browser doesn't support geolocation."
-      );
       expect(mockSetWaypointFromCoords).not.toHaveBeenCalled();
+      expect(mockToastError).not.toHaveBeenCalled();
+      expect(mockToastInfo).not.toHaveBeenCalled();
     });
   });
 });

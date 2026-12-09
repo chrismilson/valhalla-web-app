@@ -182,7 +182,11 @@ body {
 }
 
 .maplibregl-ctrl-attrib {
-  background-color: color-mix(in oklab, var(--background) 70%, transparent) !important;
+  background-color: color-mix(
+    in oklab,
+    var(--background) 70%,
+    transparent
+  ) !important;
   color: var(--muted-foreground) !important;
 }
 
@@ -196,7 +200,11 @@ body {
 }
 
 .maplibregl-ctrl-scale {
-  background-color: color-mix(in oklab, var(--background) 75%, transparent) !important;
+  background-color: color-mix(
+    in oklab,
+    var(--background) 75%,
+    transparent
+  ) !important;
   border-color: var(--muted-foreground) !important;
   color: var(--muted-foreground) !important;
 }

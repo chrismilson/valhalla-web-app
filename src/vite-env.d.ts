@@ -4,6 +4,7 @@ interface ImportMetaEnv {
   readonly VITE_CENTER_COORDS?: string;
   readonly VITE_PHOTON_URL?: string;
   readonly VITE_VALHALLA_URL?: string;
+  readonly VITE_DAWARICH_URL?: string;
   readonly VITE_DEFAULT_COSTING_MODEL?: string;
   readonly VITE_CLIENT_ID?: string;
   readonly VITE_WEB_SEARCH_URL?: string;

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { MarkerIcon } from './marker-icon';
+import { MarkerIcon, MarkerDot } from './marker-icon';
 
 describe('MarkerIcon', () => {
   it('should render without crashing', () => {
@@ -89,6 +89,27 @@ describe('MarkerIcon', () => {
       const wrapper = container.firstChild;
       expect(wrapper).toHaveClass('[&_path]:fill-[#6c757d]');
     });
+
+    it('should apply orange color class when color is orange', () => {
+      const { container } = render(<MarkerIcon color="orange" />);
+
+      const wrapper = container.firstChild;
+      expect(wrapper).toHaveClass('[&_path]:fill-[#fd7e14]');
+    });
+
+    it('should apply teal color class when color is teal', () => {
+      const { container } = render(<MarkerIcon color="teal" />);
+
+      const wrapper = container.firstChild;
+      expect(wrapper).toHaveClass('[&_path]:fill-[#20c997]');
+    });
+
+    it('should apply pink color class when color is pink', () => {
+      const { container } = render(<MarkerIcon color="pink" />);
+
+      const wrapper = container.firstChild;
+      expect(wrapper).toHaveClass('[&_path]:fill-[#e83e8c]');
+    });
   });
 
   it('should apply custom className', () => {
@@ -130,5 +151,74 @@ describe('MarkerIcon', () => {
 
     const wrapper = container.firstChild;
     expect(wrapper).toHaveClass('cursor-pointer');
+  });
+});
+
+describe('MarkerDot', () => {
+  it('should render without crashing', () => {
+    expect(() => render(<MarkerDot />)).not.toThrow();
+  });
+
+  it('should render a solid dot inside a wider translucent halo', () => {
+    const { container } = render(<MarkerDot />);
+
+    const circles = container.querySelectorAll('circle');
+    expect(circles).toHaveLength(2);
+    // Halo: bigger and translucent; dot: small and solid.
+    expect(circles[0]).toHaveAttribute('r', '16');
+    expect(circles[0]).toHaveAttribute('opacity', '0.3');
+    expect(circles[1]).toHaveAttribute('r', '6.5');
+    expect(circles[1]).not.toHaveAttribute('opacity');
+  });
+
+  it('should apply the color fill to the svg so both circles inherit it', () => {
+    const { container } = render(<MarkerDot color="blue" />);
+
+    const svg = container.querySelector('svg');
+    expect(svg).toHaveClass('fill-[#007bff]');
+  });
+
+  it.each([
+    ['green', '#28a745'],
+    ['purple', '#6f42c1'],
+    ['blue', '#007bff'],
+    ['red', '#dc3545'],
+    ['grey', '#6c757d'],
+    ['orange', '#fd7e14'],
+    ['teal', '#20c997'],
+    ['pink', '#e83e8c'],
+  ] as const)('should support the %s color', (color, hex) => {
+    const { container } = render(<MarkerDot color={color} />);
+
+    expect(container.querySelector('svg')).toHaveClass(`fill-[${hex}]`);
+  });
+
+  it('should set the hover tooltip from the title', () => {
+    render(<MarkerDot title="You · 5 minutes ago" />);
+
+    const dot = screen.getByTestId('marker-dot');
+    expect(dot).toHaveAttribute('title', 'You · 5 minutes ago');
+    // The title doubles as the accessible name.
+    expect(screen.getByLabelText('You · 5 minutes ago')).toBe(dot);
+  });
+
+  it('should fall back to a generic aria-label without a title', () => {
+    render(<MarkerDot />);
+
+    expect(screen.getByLabelText('Map marker')).toBeInTheDocument();
+  });
+
+  it('should carry no annotation', () => {
+    const { container } = render(<MarkerDot />);
+
+    const dot = screen.getByTestId('marker-dot');
+    expect(dot.textContent).toBe('');
+    expect(container.querySelector('.absolute')).not.toBeInTheDocument();
+  });
+
+  it('should have cursor-pointer class', () => {
+    const { container } = render(<MarkerDot />);
+
+    expect(container.firstChild).toHaveClass('cursor-pointer');
   });
 });
