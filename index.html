@@ -6,6 +6,15 @@
     <meta name="theme-color" content="#000000" />
     <meta name="description" content="Self-hosted route planning and isochrones over OpenStreetMap data" />
     <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- iOS home screen: Safari ignores the manifest icons for the icon and
+         wants this instead; the file must be opaque (iOS composites
+         transparent areas as black). -->
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="apple-mobile-web-app-title" content="Valhalla" />
     <title>Maps — Routing & isochrones</title>
   </head>
   <body>

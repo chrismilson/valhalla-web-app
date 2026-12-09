@@ -81,6 +81,31 @@ Server-state lives in TanStack Query. The global `QueryClient` (`src/lib/tanstac
 
 **Transit route options (fan-out)**: valhalla never generates alternates for multimodal — alternate-route generation only exists for the road costings' A\* searches, and time-dependent (schedule-driven) searches silently ignore `alternates`. The directions hook therefore fans each transit request out into one request per variant (`TRANSIT_ROUTE_VARIANTS` in `src/utils/transit-route-variants.ts`: Best route / Prefer trains / Prefer buses / Less walking / More walking), merges the distinct itineraries into the native main-trip + `alternates` response shape, and dedupes identical itineraries (signature: vehicles ridden + time + length). Each variant pins only its distinguishing costing knobs on top of the user's settings; failed variants (unsatisfiable preferences, e.g. trains where only buses run) drop out, and the request fails outright only when every variant fails. Variant responses carry their variant id (e.g. `valhalla_directions_transit_trains`), which `RouteCard` maps back to the variant label via `transitRouteLabel()`.
 
+### PWA install (iOS home screen)
+
+`public/manifest.webmanifest` + `public/apple-touch-icon.png` +
+`public/icons/{icon,maskable}-{192,512}.png` make the app installable:
+`index.html` links the manifest and the apple-touch-icon (Safari uses the
+latter for the home-screen icon and ignores the manifest icons there), and
+the `apple-mobile-web-app-*` metas give standalone display. Two things to
+keep straight:
+
+- **The apple-touch-icon must be fully opaque** — iOS composites
+  transparent PNG areas as black.
+- **Icons are generated, not drawn**: the compass source is
+  `public/favicon.png` (128×128; the round VALHALLA badge lives in
+  `src/images/valhalla.png`) — no larger or vector version of that logo
+  exists anywhere, so the shipped sizes are Lanczos-upscaled from it
+  (unsharp-masked for the ≥192 sizes). Regenerate with PIL: white canvas,
+  logo at 78% of the canvas for regular icons, 62% for the maskable ones
+  (safe-zone margin).
+
+Relative URLs inside the manifest resolve against the manifest URL, so the
+same build works under any Vite base. On the serving side the cluster's
+`tiles_route` has exact/prefix rules for `manifest.webmanifest`,
+`apple-touch-icon.png` and `icons/` — without them the `/trips/` catch-all
+would answer manifest/icon requests with `index.html`.
+
 ### Theming (dark mode)
 
 `src/index.tsx` mounts `next-themes`' `ThemeProvider` (`attribute="class"`,
@@ -144,7 +169,8 @@ All build-time, prefixed `VITE_`. Defined in `.env`, typed in `src/vite-env.d.ts
 
 ## Deployment
 
-- **Production** (`.github/workflows/deploy.yml`): on push to `master`, builds with `VITE_CLIENT_ID=public-web-app` (written to `.env.production.local`) and rsyncs `./build/` to the host server over SSH.
+- **Cluster (this fork's actual target)**: build locally (`npm run build`) and upload `./build/` to the maps bucket under keys `app/**` — served straight off the SeaweedFS S3 gateway at https://maps.shlappas.com/trips via the envoy `tiles_route` HTTPRoute, which carries the SPA deep-link fallback plus exact/prefix rules for the assets. See `~/projects/cluster/terraform/maps/AGENTS.md` for the serving rules and upload runbook.
+- **Production (upstream's, not used by this fork)** (`.github/workflows/deploy.yml`): on push to `master`, builds with `VITE_CLIENT_ID=public-web-app` (written to `.env.production.local`) and rsyncs `./build/` to the host server over SSH.
 - **PR previews**: `preview-build.yml` rewrites the `homepage` field in `package.json` to `https://valhalla-app-tests.gis-ops.com/<PR#>` before building; `preview-deploy.yml` consumes that artifact, generates an `.htaccess` for SPA rewrites, rsyncs to `<host>/<PR#>/`, posts a status check, and comments the URL. `preview-cleanup.yml` removes the directory when the PR closes.
 - **Docker** (`Dockerfile` + `docker-compose.yml`): node:24-alpine builder → nginx:1.29-alpine serving `./build` on port 80. Build-args do not pass through to Vite, so `.env` values are baked at image build time.
 - The `npm run deploy` script (`gh-pages`) is defined but **not** used by any workflow — production goes via rsync.
