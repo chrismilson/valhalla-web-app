@@ -13,6 +13,9 @@ export default mergeConfig(
         'e2e',
         'playwright-report',
         'test-results',
+        // The sync server has its own package.json + test runner (node:test).
+        'server',
+        'server/**',
       ],
       globals: true,
       environment: 'jsdom',

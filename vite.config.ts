@@ -49,6 +49,13 @@ export default defineConfig({
         target: 'https://dawarich.shlappas.com',
         changeOrigin: true,
       },
+      // Local sync server (server/ in this repo). Production serves /sync
+      // through envoy with the prefix rewritten to /, matching the rewrite.
+      '/sync': {
+        target: process.env.SYNC_PROXY_TARGET || 'http://localhost:8080',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/sync/, ''),
+      },
     },
   },
   build: {

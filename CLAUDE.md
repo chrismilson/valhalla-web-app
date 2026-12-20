@@ -146,6 +146,32 @@ flavor. Two things to know:
 - **Station-walk refinement**: multimodal responses connect the pedestrian network to transit platforms with synthetic teleport edges — the "Enter the ... Station" step jumps straight to the station's label point and onto the platform. The itinerary renders with valhalla's geometry first; then `refineStationWalks` (`src/utils/transit-station-walks.ts`) re-routes each such step (a pedestrian maneuver bordering a transit maneuver, floor 1m so even small-station hops are covered) as a tiny pedestrian-only request (`buildStationWalkRequest` in `src/utils/valhalla.ts`) between the maneuver's exact endpoints and patches the shapes/lengths/times back into the store (`refineRouteResults`, guarded against stale patches). Identical endpoint pairs across route variants share one request. Connections whose re-route fails or wanders (sanity cap) keep valhalla's synthetic shape.
 - **Directions step grouping**: `groupManeuverSteps` (`src/utils/maneuver-steps.ts`) collapses consecutive pedestrian maneuvers touching a transit maneuver into one labelled step ("Walk to Central Station"), expanded on its chevron. Transit maneuvers render their own always-visible ride summary — boarding and alighting station with the platform number (parsed from valhalla's depart/arrive instructions via `platformFromInstruction`) and a default-collapsed vertical ellipsis listing the intermediate stops from valhalla's `transit_info.transit_stops` (stop count follows valhalla's "(N stops)" convention; ISO stop times are sliced for wall-clock display, offset-aware). Steps carry wall-clock start times (`maneuverClock`: anchored on the first "Depart: HH:MM" transit instruction, else the picked depart-at/arrive-by time, else the client clock for "now"; no anchor → no times) with an "Arrive by HH:mm" footer.
 
+### Sync service (Dawarich key sync across browsers)
+
+The Locations tab can sign in through generic OIDC (`oidc-client-ts` +
+`react-oidc-context`, `src/components/sync-auth-provider.tsx`) and sync the
+Dawarich API key via the small service in `server/` (deployed by the cluster
+`maps` composition at same-origin `/sync`). The app only knows
+`VITE_OIDC_ISSUER` / `VITE_OIDC_CLIENT_ID` and uses authorization-code + PKCE
+with `redirect_uri = <origin><base>locations`; the server validates bearer
+access tokens via OIDC discovery/JWKS/issuer/audience (`jose`). There are
+two pieces of client state:
+
+- `src/utils/sync.ts` — `GET/PUT/DELETE /api/v1/sync/dawarich-api-key` with
+  `Authorization: Bearer` (401 → `SyncAuthError`).
+- `src/hooks/use-sync-dawarich-key.ts` — on sign-in (or page load while
+  signed in) fetches the server key and applies it to the local Dawarich
+  store; the server key is canonical when present, and a null server key
+  leaves any local key alone. Saving/removing in `LocationsPanel` validates
+  first, then writes locally and (when signed in) syncs to the server.
+
+`/trips/locations` auto-opens the sidebar (`DEFAULT_PANEL_OPEN` in
+`common-store.ts`) so the OIDC redirect back from Keycloak lands on the
+visible Locations panel. Server details, env vars and API are in
+`server/README.md`; the image is built from `server/` by
+`.github/workflows/server-image.yml` to `ghcr.io/chrismilson/valhalla-web-app-sync`.
+The SPA bundle still builds/upload as before (no pod/image for the static app).
+
 ### Conventions
 
 - **File and folder names are KEBAB_CASE**, enforced by `eslint-plugin-check-file`. Spec/test/`.d.ts`/config files are exempt. Test files are `*.spec.ts(x)` colocated next to source.
@@ -166,10 +192,13 @@ All build-time, prefixed `VITE_`. Defined in `.env`, typed in `src/vite-env.d.ts
 | `VITE_DEFAULT_COSTING_MODEL` | Default profile (bicycle/pedestrian/transit)                                                                                                             |
 | `VITE_CLIENT_ID`             | Sent as `X-Client-Id` on Valhalla requests                                                                                                               |
 | `VITE_WEB_SEARCH_URL`        | Optional URL template with a `{query}` placeholder; links reverse-geocoded place names to a web search (map click popup, Place tab). Unset = plain text. |
+| `VITE_SYNC_URL`              | Personal sync service base URL (same-origin `/sync` in the cluster; Vite dev proxies `/sync` to `http://localhost:8080`)                                 |
+| `VITE_OIDC_ISSUER`           | Generic OIDC issuer URL for sync login (Keycloak realm in the cluster: `https://login.shlappas.com/realms/shlappas`)                                     |
+| `VITE_OIDC_CLIENT_ID`        | Public OIDC client id (the cluster's `maps` client, PKCE + audience mapper); the app discovers endpoints/JWKS itself                                     |
 
 ## Deployment
 
-- **Cluster (this fork's actual target)**: build locally (`npm run build`) and upload `./build/` to the maps bucket under keys `app/**` — served straight off the SeaweedFS S3 gateway at https://maps.shlappas.com/trips via the envoy `tiles_route` HTTPRoute, which carries the SPA deep-link fallback plus exact/prefix rules for the assets. See `~/projects/cluster/terraform/maps/AGENTS.md` for the serving rules and upload runbook.
+- **Cluster (this fork's actual target)**: build locally (`npm run build`) and upload `./build/` to the maps bucket under keys `app/**` — served straight off the SeaweedFS S3 gateway at https://maps.shlappas.com/trips via the envoy `tiles_route` HTTPRoute, which carries the SPA deep-link fallback plus exact/prefix rules for the assets. See `~/projects/cluster/terraform/maps/AGENTS.md` for the serving rules and upload runbook. The sync API (`server/`) is deployed separately as a pod pulling `ghcr.io/chrismilson/valhalla-web-app-sync` from the `maps` composition's `maps-sync` module.
 - **Production (upstream's, not used by this fork)** (`.github/workflows/deploy.yml`): on push to `master`, builds with `VITE_CLIENT_ID=public-web-app` (written to `.env.production.local`) and rsyncs `./build/` to the host server over SSH.
 - **PR previews**: `preview-build.yml` rewrites the `homepage` field in `package.json` to `https://valhalla-app-tests.gis-ops.com/<PR#>` before building; `preview-deploy.yml` consumes that artifact, generates an `.htaccess` for SPA rewrites, rsyncs to `<host>/<PR#>/`, posts a status check, and comments the URL. `preview-cleanup.yml` removes the directory when the PR closes.
 - **Docker** (`Dockerfile` + `docker-compose.yml`): node:24-alpine builder → nginx:1.29-alpine serving `./build` on port 80. Build-args do not pass through to Vite, so `.env` values are baked at image build time.

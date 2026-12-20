@@ -38,12 +38,13 @@ interface CommonActions {
 
 type CommonStore = CommonState & CommonActions;
 
-// The left panel starts closed; it auto-opens only when the initial URL
-// carries a `wps` permalink (a shared trip or isochrone), so that content is
-// visible on load instead of hiding behind a closed sidebar.
+// The left panel starts closed; it auto-opens when the initial URL carries a
+// `wps` permalink (a shared trip or isochrone), or when deep-linking to the
+// Locations tab (the sync login callback lands there).
 const DEFAULT_PANEL_OPEN =
   typeof window !== 'undefined' &&
-  new URLSearchParams(window.location.search).has('wps');
+  (new URLSearchParams(window.location.search).has('wps') ||
+    window.location.pathname.replace(/\/+$/, '').endsWith('/locations'));
 
 export const useCommonStore = create<CommonStore>()(
   devtools(

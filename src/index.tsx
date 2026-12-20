@@ -5,6 +5,7 @@ import { RouterProvider } from '@tanstack/react-router';
 import { ThemeProvider } from 'next-themes';
 import * as TanStackQueryProvider from './lib/tanstack-query/root-provider';
 import { router } from './routes';
+import { SyncAuthProvider } from './components/sync-auth-provider';
 
 const TanStackQueryProviderContext = TanStackQueryProvider.getContext();
 
@@ -22,19 +23,21 @@ if (rootElement && !rootElement.innerHTML) {
   root.render(
     <StrictMode>
       <TanStackQueryProvider.Provider {...TanStackQueryProviderContext}>
-        {/* attribute="class" drives the .dark variant in index.css.
-            defaultTheme="system" follows prefers-color-scheme; users can
-            override light/dark/system from the settings panel. The provider
-            injects a blocking script, so the .dark class lands before the
-            first paint — no light flash for dark-preference users. */}
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="system"
-          enableSystem
-          disableTransitionOnChange
-        >
-          <RouterProvider router={router} />
-        </ThemeProvider>
+        <SyncAuthProvider>
+          {/* attribute="class" drives the .dark variant in index.css.
+              defaultTheme="system" follows prefers-color-scheme; users can
+              override light/dark/system from the settings panel. The provider
+              injects a blocking script, so the .dark class lands before the
+              first paint — no light flash for dark-preference users. */}
+          <ThemeProvider
+            attribute="class"
+            defaultTheme="system"
+            enableSystem
+            disableTransitionOnChange
+          >
+            <RouterProvider router={router} />
+          </ThemeProvider>
+        </SyncAuthProvider>
       </TanStackQueryProvider.Provider>
     </StrictMode>
   );
