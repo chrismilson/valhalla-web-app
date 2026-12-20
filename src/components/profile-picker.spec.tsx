@@ -114,17 +114,4 @@ describe('ProfilePicker', () => {
       screen.getByRole('radio', { name: 'Select Public Transport profile' })
     ).toBeInTheDocument();
   });
-
-  it('should show tooltip on hover', async () => {
-    const user = userEvent.setup();
-    render(
-      <ProfilePicker loading={false} onProfileChange={mockOnProfileChange} />
-    );
-
-    await user.hover(screen.getByTestId('profile-button-transit'));
-
-    expect(
-      await screen.findByRole('tooltip', { name: 'Public Transport' })
-    ).toBeInTheDocument();
-  });
 });

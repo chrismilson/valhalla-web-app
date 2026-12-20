@@ -29,7 +29,7 @@ interface PinnedLocationsActions {
   createList: (params: { name: string; icon: string }) => string | null;
   updateList: (
     listId: string,
-    changes: { name?: string; icon?: string }
+    changes: { name?: string; icon?: string; visible?: boolean }
   ) => void;
   deleteList: (listId: string) => void;
   addLocation: (listId: string, location: NewPinnedLocation) => string | null;
@@ -40,6 +40,7 @@ interface PinnedLocationsActions {
   ) => void;
   deleteLocation: (listId: string, locationId: string) => void;
   replaceLists: (lists: PinnedLocationList[]) => void;
+  importLists: (lists: PinnedLocationList[]) => void;
 }
 
 type PinnedLocationsStore = PinnedLocationsState & PinnedLocationsActions;
@@ -64,6 +65,7 @@ export const usePinnedLocationsStore = create<PinnedLocationsStore>()(
               id,
               name: trimmedName,
               icon: icon.trim() || DEFAULT_LIST_ICON,
+              visible: true,
               locations: [],
             });
             state.lastListsChange = 'local';
@@ -86,6 +88,9 @@ export const usePinnedLocationsStore = create<PinnedLocationsStore>()(
             }
             if (changes.icon !== undefined) {
               list.icon = changes.icon.trim() || DEFAULT_LIST_ICON;
+            }
+            if (changes.visible !== undefined) {
+              list.visible = changes.visible;
             }
             state.lastListsChange = 'local';
             persist(state.lists);
@@ -176,6 +181,27 @@ export const usePinnedLocationsStore = create<PinnedLocationsStore>()(
           },
           undefined,
           'replaceLists'
+        ),
+
+      importLists: (importedLists) =>
+        set(
+          (state) => {
+            const importedById = new Map(
+              importedLists.map((list) => [list.id, list])
+            );
+            const existingIds = new Set(state.lists.map((list) => list.id));
+            const merged = state.lists.map(
+              (list) => importedById.get(list.id) ?? list
+            );
+            for (const list of importedLists) {
+              if (!existingIds.has(list.id)) merged.push(list);
+            }
+            state.lists = merged;
+            state.lastListsChange = 'local';
+            persist(state.lists);
+          },
+          undefined,
+          'importLists'
         ),
     })),
     { name: 'pinned-locations-store' }

@@ -26,12 +26,15 @@ import type { ThemeFlavor } from '@/utils/theme';
 import { getEffectiveTheme } from '@/utils/theme';
 import HeightGraph from '@/components/heightgraph';
 import { DrawControl } from './draw-control';
-import type { ParsedDirectionsGeometry, Summary } from '@/components/types';
+import type {
+  ActiveWaypoint,
+  ParsedDirectionsGeometry,
+  Summary,
+} from '@/components/types';
 import type { FeatureCollection } from 'geojson';
-import RoutingIcon from '@/images/routing_icon_minimal_bw.svg?url';
-import IsochronesIcon from '@/images/isochrones_icon_minimal_bw.svg?url';
-import MvtIcon from '@/images/mvt_icon_minimal_bw.svg?url';
+import { Menu } from 'lucide-react';
 import OSMIcon from '@/images/osm_icon.png';
+import { Button } from '@/components/ui/button';
 import { ToolButton } from './parts/tool-button';
 
 import { MapStyleControl } from './map-style-control';
@@ -48,15 +51,13 @@ import { IsochronePolygons } from './parts/isochrone-polygons';
 import { IsochroneLocations } from './parts/isochrone-locations';
 import { HeightgraphHoverMarker } from './parts/heightgraph-hover-marker';
 import { BrandLogos } from './parts/brand-logos';
-import { MapInfoPopup } from './parts/map-info-popup';
+import { PlaceDetailsPanel } from './parts/place-details-panel';
 import { SearchThisArea } from './parts/search-this-area';
 import { MapSearch } from './parts/map-search';
 import { DawarichLocate } from './parts/dawarich-locate';
-import { MapContextMenu } from './parts/map-context-menu';
 import { RouteHoverPopup } from './parts/route-hover-popup';
 import { TilesInfoPopup } from './parts/tiles-info-popup';
 import { SavedLocationMarker } from './parts/saved-location-marker';
-import { SavedLocationPopup } from './parts/saved-location-popup';
 import {
   VALHALLA_EDGES_LAYER_ID,
   VALHALLA_NODES_LAYER_ID,
@@ -81,7 +82,10 @@ import { useIsochronesStore } from '@/stores/isochrones-store';
 import { useSearchAreaStore } from '@/stores/search-area-store';
 import { useMapSearchStore } from '@/stores/map-search-store';
 import { usePinnedLocationsStore } from '@/stores/pinned-locations-store';
-import { formatSavedLocationName } from '@/utils/pinned-locations';
+import {
+  formatSavedLocationName,
+  isPinnedListVisible,
+} from '@/utils/pinned-locations';
 import { useDawarichLocationsQuery } from '@/hooks/use-dawarich-queries';
 import type { LastKnownLocation } from '@/utils/dawarich';
 import { formatDistanceToNow } from 'date-fns';
@@ -136,7 +140,6 @@ export const MapComponent = () => {
   const setMapReady = useCommonStore((state) => state.setMapReady);
   const { style, wps } = useSearch({ from: '/$activeTab' });
   const [showInfoPopup, setShowInfoPopup] = useState(false);
-  const [showContextPopup, setShowContextPopup] = useState(false);
   const [selectedSavedLocation, setSelectedSavedLocation] = useState<{
     listId: string;
     locationId: string;
@@ -163,6 +166,9 @@ export const MapComponent = () => {
     (state) => state.deleteLocation
   );
   const waypoints = useDirectionsStore((state) => state.waypoints);
+  const addWaypointAtIndex = useDirectionsStore(
+    (state) => state.addWaypointAtIndex
+  );
   const directionResults = useDirectionsStore((state) => state.results);
   const directionsSuccessful = useDirectionsStore((state) => state.successful);
   const activeRouteIndex = useDirectionsStore(
@@ -371,16 +377,6 @@ export const MapComponent = () => {
     []
   );
 
-  const handleNavigateToTab = useCallback(
-    (tab: string) => {
-      if (!directionsPanelOpen) {
-        toggleDirections();
-      }
-      navigate({ params: { activeTab: tab }, hash: true });
-    },
-    [directionsPanelOpen, toggleDirections, navigate]
-  );
-
   const getHeight = useCallback(async (lng: number, lat: number) => {
     setIsHeightLoading(true);
 
@@ -423,24 +419,59 @@ export const MapComponent = () => {
     []
   );
 
+  const closeInfoPopup = useCallback(() => {
+    setShowInfoPopup(false);
+    setSelectedSavedLocation(null);
+  }, []);
+
+  const openInfoPopup = useCallback(
+    (
+      lngLat: { lng: number; lat: number },
+      savedSelection: { listId: string; locationId: string } | null = null
+    ) => {
+      setPopupLngLat(lngLat);
+      setSelectedSavedLocation(savedSelection);
+      setShowInfoPopup(true);
+      getHeight(lngLat.lng, lngLat.lat);
+      getPlace(lngLat.lng, lngLat.lat, mapRef.current?.getZoom() ?? 14);
+    },
+    [getHeight, getPlace]
+  );
+
   const handleAddWaypoint = useCallback(
     (index: number) => {
       if (!popupLngLat) return;
-      setShowContextPopup(false);
+      closeInfoPopup();
 
       updateWaypointPosition({
         latLng: { lat: popupLngLat.lat, lng: popupLngLat.lng },
         index,
       });
     },
-    [popupLngLat, updateWaypointPosition]
+    [popupLngLat, updateWaypointPosition, closeInfoPopup]
   );
+
+  const handleAddViaPoint = useCallback(() => {
+    if (!popupLngLat) return;
+    const index = waypoints.length - 1;
+    addWaypointAtIndex({ index, placeholder: popupLngLat });
+    handleAddWaypoint(index);
+  }, [popupLngLat, waypoints.length, addWaypointAtIndex, handleAddWaypoint]);
 
   const handleAddIsoWaypoint = useCallback(() => {
     if (!popupLngLat) return;
-    setShowContextPopup(false);
+    closeInfoPopup();
     updateIsoPosition(popupLngLat.lng, popupLngLat.lat);
-  }, [popupLngLat, updateIsoPosition]);
+  }, [popupLngLat, updateIsoPosition, closeInfoPopup]);
+
+  const handleSearchPlaceSelect = useCallback(
+    (result: ActiveWaypoint) => {
+      const lngLat = result.addresslnglat ?? result.displaylnglat;
+      if (!lngLat) return;
+      openInfoPopup({ lng: lngLat[0], lat: lngLat[1] });
+    },
+    [openInfoPopup]
+  );
 
   const getHeightData = useCallback(async () => {
     const activeRoute =
@@ -681,9 +712,11 @@ export const MapComponent = () => {
 
   const savedLocationMarkers = useMemo(
     () =>
-      pinnedLists.flatMap((list) =>
-        list.locations.map((location) => ({ list, location }))
-      ),
+      pinnedLists
+        .filter(isPinnedListVisible)
+        .flatMap((list) =>
+          list.locations.map((location) => ({ list, location }))
+        ),
     [pinnedLists]
   );
 
@@ -695,8 +728,17 @@ export const MapComponent = () => {
     const location = list?.locations.find(
       (entry) => entry.id === selectedSavedLocation.locationId
     );
-    return list && location ? { list, location } : null;
+    return list && location && isPinnedListVisible(list)
+      ? { list, location }
+      : null;
   }, [pinnedLists, selectedSavedLocation]);
+
+  useEffect(() => {
+    if (selectedSavedLocation && !selectedSavedLocationEntry) {
+      setSelectedSavedLocation(null);
+      setShowInfoPopup(false);
+    }
+  }, [selectedSavedLocation, selectedSavedLocationEntry]);
 
   // Clicking a candidate marker selects that geocode result, mirroring what
   // picking the same entry in the search dropdown does.
@@ -714,6 +756,7 @@ export const MapComponent = () => {
         mapRef.current?.flyTo({
           center: [candidate.lng, candidate.lat],
         });
+        openInfoPopup({ lng: candidate.lng, lat: candidate.lat });
       } else if (activeTab === 'directions') {
         updateDirectionsInput({
           inputValue: candidate.title ?? '',
@@ -737,6 +780,7 @@ export const MapComponent = () => {
       updateDirectionsInput,
       updateIsochroneInput,
       updateSearchInput,
+      openInfoPopup,
       refetchDirections,
       refetchIsochrones,
       clearSearchAreaQuery,
@@ -884,18 +928,13 @@ export const MapComponent = () => {
         return;
       }
 
-      if (showContextPopup) {
-        setShowContextPopup(false);
-        return;
-      }
-
       if (showInfoPopup) {
-        setShowInfoPopup(false);
+        closeInfoPopup();
         return;
       }
 
       if (selectedSavedLocation) {
-        setSelectedSavedLocation(null);
+        closeInfoPopup();
         return;
       }
 
@@ -943,14 +982,7 @@ export const MapComponent = () => {
           if (activeTab === 'tiles') {
             handleMapTilesClick(event);
           } else {
-            setPopupLngLat(pendingLngLat);
-            setShowInfoPopup(true);
-            getHeight(pendingLngLat.lng, pendingLngLat.lat);
-            getPlace(
-              pendingLngLat.lng,
-              pendingLngLat.lat,
-              mapRef.current?.getZoom() ?? 14
-            );
+            openInfoPopup(pendingLngLat);
           }
         }
         clickStateRef.current.timer = null;
@@ -958,10 +990,9 @@ export const MapComponent = () => {
       }, CLICK_DELAY_MS);
     },
     [
-      getHeight,
-      getPlace,
+      openInfoPopup,
+      closeInfoPopup,
       showInfoPopup,
-      showContextPopup,
       selectedSavedLocation,
       cancelPendingClick,
       activeTab,
@@ -986,13 +1017,10 @@ export const MapComponent = () => {
     (event: { lngLat: { lng: number; lat: number } }) => {
       if (activeTab === 'tiles') return;
 
-      const { lngLat } = event;
-      setPopupLngLat(lngLat);
-      setShowInfoPopup(false);
-      setSelectedSavedLocation(null);
-      setShowContextPopup(true);
+      cancelPendingClick();
+      openInfoPopup(event.lngLat);
     },
-    [activeTab]
+    [activeTab, cancelPendingClick, openInfoPopup]
   );
 
   // Persist the position to localStorage and the `#map=` URL hash
@@ -1220,14 +1248,12 @@ export const MapComponent = () => {
             <SavedLocationMarker
               emoji={list.icon}
               title={`${formatSavedLocationName(location)} · ${list.name}`}
-              onClick={() => {
-                setShowInfoPopup(false);
-                setShowContextPopup(false);
-                setSelectedSavedLocation({
-                  listId: list.id,
-                  locationId: location.id,
-                });
-              }}
+              onClick={() =>
+                openInfoPopup(
+                  { lng: location.lng, lat: location.lat },
+                  { listId: list.id, locationId: location.id }
+                )
+              }
             />
           </Marker>
         ))}
@@ -1277,7 +1303,10 @@ export const MapComponent = () => {
                 onClick={
                   marker.type === 'candidate'
                     ? () => handleCandidateSelect(marker)
-                    : undefined
+                    : marker.type === 'search'
+                      ? () =>
+                          openInfoPopup({ lng: marker.lng, lat: marker.lat })
+                      : undefined
                 }
               />
             )}
@@ -1288,67 +1317,6 @@ export const MapComponent = () => {
           hoverDistance={heightgraphHoverDistance}
           heightgraphData={heightgraphData}
         />
-
-        {showContextPopup && popupLngLat && (
-          <Popup
-            longitude={popupLngLat.lng}
-            latitude={popupLngLat.lat}
-            closeButton={false}
-            closeOnClick={false}
-            maxWidth="none"
-          >
-            <MapContextMenu
-              activeTab={activeTab}
-              onAddWaypoint={handleAddWaypoint}
-              onAddIsoWaypoint={handleAddIsoWaypoint}
-              popupLocation={popupLngLat}
-            />
-          </Popup>
-        )}
-
-        {showInfoPopup && popupLngLat && (
-          <Popup
-            longitude={popupLngLat.lng}
-            latitude={popupLngLat.lat}
-            closeButton={false}
-            closeOnClick={false}
-            maxWidth="none"
-          >
-            <MapInfoPopup
-              popupLngLat={popupLngLat}
-              elevation={elevation}
-              isHeightLoading={isHeightLoading}
-              place={place}
-              isPlaceLoading={isPlaceLoading}
-              onClose={() => {
-                setShowInfoPopup(false);
-              }}
-            />
-          </Popup>
-        )}
-
-        {selectedSavedLocationEntry && (
-          <Popup
-            longitude={selectedSavedLocationEntry.location.lng}
-            latitude={selectedSavedLocationEntry.location.lat}
-            closeButton={false}
-            closeOnClick={false}
-            maxWidth="none"
-          >
-            <SavedLocationPopup
-              list={selectedSavedLocationEntry.list}
-              location={selectedSavedLocationEntry.location}
-              onClose={() => setSelectedSavedLocation(null)}
-              onDelete={() => {
-                deleteSavedLocation(
-                  selectedSavedLocationEntry.list.id,
-                  selectedSavedLocationEntry.location.id
-                );
-                setSelectedSavedLocation(null);
-              }}
-            />
-          </Popup>
-        )}
 
         {routeHoverPopup && (
           <RouteHoverPopup
@@ -1405,54 +1373,57 @@ export const MapComponent = () => {
         </div>
       </Map>
 
-      <div
-        className="absolute top-4 left-4 z-10 flex flex-col gap-2"
-        aria-label="Panel shortcuts"
-      >
-        <MapSearch />
-        <ToolButton
-          title="Directions"
-          icon={
-            <img
-              src={RoutingIcon}
-              width={42}
-              height={42}
-              alt="Directions"
-              className="dark:invert"
-            />
-          }
-          onClick={() => handleNavigateToTab('directions')}
-          data-testid="tab-directions-button"
+      {!directionsPanelOpen && (
+        <div
+          className={`absolute top-4 left-4 z-10 flex flex-col gap-2 ${
+            showInfoPopup ? 'md:left-[376px]' : ''
+          }`}
+          aria-label="Panel shortcuts"
+        >
+          <MapSearch
+            leadingControl={
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label="Open sidebar"
+                onClick={toggleDirections}
+                data-testid="open-sidebar-button"
+                className="rounded-r-none shadow-[0_0_0_2px_var(--border)]"
+              >
+                <Menu className="size-4" />
+              </Button>
+            }
+            onPlaceSelect={handleSearchPlaceSelect}
+          />
+        </div>
+      )}
+
+      {showInfoPopup && popupLngLat && (
+        <PlaceDetailsPanel
+          key={`${popupLngLat.lng},${popupLngLat.lat}`}
+          popupLngLat={popupLngLat}
+          elevation={elevation}
+          isHeightLoading={isHeightLoading}
+          place={place}
+          isPlaceLoading={isPlaceLoading}
+          savedLocation={selectedSavedLocationEntry}
+          directionsPanelOpen={directionsPanelOpen}
+          onDirectionsFromHere={() => handleAddWaypoint(0)}
+          onAddViaPoint={handleAddViaPoint}
+          onDirectionsToHere={() => handleAddWaypoint(waypoints.length - 1)}
+          onCenterIsochronesHere={handleAddIsoWaypoint}
+          onRemoveSavedLocation={() => {
+            if (!selectedSavedLocationEntry) return;
+            deleteSavedLocation(
+              selectedSavedLocationEntry.list.id,
+              selectedSavedLocationEntry.location.id
+            );
+            closeInfoPopup();
+          }}
+          onClose={closeInfoPopup}
         />
-        <ToolButton
-          title="Isochrones"
-          icon={
-            <img
-              src={IsochronesIcon}
-              width={42}
-              height={42}
-              alt="Isochrones"
-              className="dark:invert"
-            />
-          }
-          onClick={() => handleNavigateToTab('isochrones')}
-          data-testid="tab-isochrones-button"
-        />
-        <ToolButton
-          title="Tiles"
-          icon={
-            <img
-              src={MvtIcon}
-              width={42}
-              height={42}
-              alt="Tiles"
-              className="dark:invert"
-            />
-          }
-          onClick={() => handleNavigateToTab('tiles')}
-          data-testid="tab-tiles-button"
-        />
-      </div>
+      )}
     </>
   );
 };

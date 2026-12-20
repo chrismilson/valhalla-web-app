@@ -30,8 +30,8 @@ All `/api/**` routes require `Authorization: Bearer <oidc access token>`.
 
 Responses carry `Cache-Control: no-store`; credentials are never logged.
 Saved location lists are a single document: each list has `id`, `name`,
-`icon` (an emoji), and `locations[]` with `id`, `name`, `notes`, `lng`, and
-`lat`. The client keeps local reads/writes immediate and syncs the
+`icon` (an emoji), optional `visible` (boolean; omitted means visible on the
+map), and `locations[]` with `id`, `name`, `notes`, `lng`, and `lat`. The client keeps local reads/writes immediate and syncs the
 document (debounced) while signed in. Every `PUT` and restore appends a
 timestamped snapshot to the item's `history/` directory, so an accidental
 empty `PUT []` or last-writer-wins overwrite can be restored from the Lists

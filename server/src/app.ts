@@ -28,6 +28,7 @@ const pinnedListSchema = z.object({
   id: z.string().trim().min(1).max(128),
   name: z.string().trim().min(1).max(200),
   icon: z.string().trim().min(1).max(64),
+  visible: z.boolean().optional(),
   locations: z.array(pinnedLocationSchema).max(5000),
 });
 

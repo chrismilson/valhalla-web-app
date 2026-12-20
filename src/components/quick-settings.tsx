@@ -119,7 +119,7 @@ export const QuickSettings = ({
   const { refetch: refetchDirections } = useDirectionsQuery();
   const { refetch: refetchIsochrones } = useIsochronesQuery();
 
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   const [language, setLanguage] = useState<DirectionsLanguage>(() => {
     // URL wins on first render; otherwise localStorage / system locale.
     if (typeof window !== 'undefined') {

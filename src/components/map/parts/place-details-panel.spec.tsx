@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MapInfoPopup } from './map-info-popup';
+import { PlaceDetailsPanel } from './place-details-panel';
 
 vi.mock('../utils', () => ({
   convertDDToDMS: vi.fn((value: number) => `${Math.abs(value)}° 0' 0"`),
@@ -13,6 +13,7 @@ const defaultProps = {
   isHeightLoading: false,
   place: { name: 'Brandenburg Gate', context: 'Berlin, Germany' },
   isPlaceLoading: false,
+  directionsPanelOpen: false,
   onClose: vi.fn(),
 };
 
@@ -20,7 +21,7 @@ async function openCoordinatesTab(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('tab', { name: 'Coordinates' }));
 }
 
-describe('MapInfoPopup', () => {
+describe('PlaceDetailsPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -30,25 +31,21 @@ describe('MapInfoPopup', () => {
   });
 
   it('should render without crashing', () => {
-    expect(() => render(<MapInfoPopup {...defaultProps} />)).not.toThrow();
+    expect(() => render(<PlaceDetailsPanel {...defaultProps} />)).not.toThrow();
   });
 
   it('should call onClose when close button is clicked', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
-    const { container } = render(
-      <MapInfoPopup {...defaultProps} onClose={onClose} />
-    );
+    render(<PlaceDetailsPanel {...defaultProps} onClose={onClose} />);
 
-    const closeButton = container.querySelector('.absolute');
-    if (closeButton) {
-      await user.click(closeButton);
-      expect(onClose).toHaveBeenCalled();
-    }
+    const closeButtons = screen.getAllByRole('button', { name: 'Close' });
+    await user.click(closeButtons[0]!);
+    expect(onClose).toHaveBeenCalled();
   });
 
   it('should show the reverse geocoded place name on the place tab', () => {
-    render(<MapInfoPopup {...defaultProps} />);
+    render(<PlaceDetailsPanel {...defaultProps} />);
 
     expect(screen.getByTestId('place-name')).toHaveTextContent(
       'Brandenburg Gate'
@@ -63,7 +60,7 @@ describe('MapInfoPopup', () => {
       'VITE_WEB_SEARCH_URL',
       'https://search.shlappas.com/search?q={query}'
     );
-    render(<MapInfoPopup {...defaultProps} />);
+    render(<PlaceDetailsPanel {...defaultProps} />);
 
     const link = screen.getByTestId('place-link');
     expect(link).toHaveAttribute(
@@ -76,7 +73,7 @@ describe('MapInfoPopup', () => {
 
   it('should render the place name as plain text when no search URL is configured', () => {
     vi.stubEnv('VITE_WEB_SEARCH_URL', '');
-    render(<MapInfoPopup {...defaultProps} />);
+    render(<PlaceDetailsPanel {...defaultProps} />);
 
     expect(screen.queryByTestId('place-link')).not.toBeInTheDocument();
     expect(screen.getByTestId('place-name')).toHaveTextContent(
@@ -85,14 +82,14 @@ describe('MapInfoPopup', () => {
   });
 
   it('should show a loading state while the place lookup is in flight', () => {
-    render(<MapInfoPopup {...defaultProps} isPlaceLoading={true} />);
+    render(<PlaceDetailsPanel {...defaultProps} isPlaceLoading={true} />);
 
     expect(screen.getByTestId('place-loading')).toBeInTheDocument();
     expect(screen.queryByTestId('place-name')).not.toBeInTheDocument();
   });
 
   it('should fall back to a hint when no place name was found', () => {
-    render(<MapInfoPopup {...defaultProps} place={null} />);
+    render(<PlaceDetailsPanel {...defaultProps} place={null} />);
 
     expect(screen.getByTestId('place-unavailable')).toBeInTheDocument();
     expect(screen.queryByTestId('place-name')).not.toBeInTheDocument();
@@ -100,7 +97,7 @@ describe('MapInfoPopup', () => {
 
   it('should show the coordinate rows after switching to the coordinates tab', async () => {
     const user = userEvent.setup();
-    render(<MapInfoPopup {...defaultProps} />);
+    render(<PlaceDetailsPanel {...defaultProps} />);
 
     await openCoordinatesTab(user);
 
@@ -111,7 +108,7 @@ describe('MapInfoPopup', () => {
 
   it('should display latitude, longitude format', async () => {
     const user = userEvent.setup();
-    render(<MapInfoPopup {...defaultProps} />);
+    render(<PlaceDetailsPanel {...defaultProps} />);
 
     await openCoordinatesTab(user);
 
@@ -122,7 +119,7 @@ describe('MapInfoPopup', () => {
 
   it('should display coordinates in DMS format', async () => {
     const user = userEvent.setup();
-    render(<MapInfoPopup {...defaultProps} />);
+    render(<PlaceDetailsPanel {...defaultProps} />);
 
     await openCoordinatesTab(user);
 
@@ -131,7 +128,7 @@ describe('MapInfoPopup', () => {
 
   it('should display elevation value', async () => {
     const user = userEvent.setup();
-    render(<MapInfoPopup {...defaultProps} elevation="500 m" />);
+    render(<PlaceDetailsPanel {...defaultProps} elevation="500 m" />);
 
     await openCoordinatesTab(user);
 
@@ -140,7 +137,7 @@ describe('MapInfoPopup', () => {
 
   it('should show elevation loading state', async () => {
     const user = userEvent.setup();
-    render(<MapInfoPopup {...defaultProps} isHeightLoading={true} />);
+    render(<PlaceDetailsPanel {...defaultProps} isHeightLoading={true} />);
 
     await openCoordinatesTab(user);
 
@@ -149,7 +146,7 @@ describe('MapInfoPopup', () => {
 
   it('should display Valhalla Location JSON label', async () => {
     const user = userEvent.setup();
-    render(<MapInfoPopup {...defaultProps} />);
+    render(<PlaceDetailsPanel {...defaultProps} />);
 
     await openCoordinatesTab(user);
 
@@ -161,7 +158,7 @@ describe('MapInfoPopup', () => {
   it('should format coordinates to 6 decimal places', async () => {
     const user = userEvent.setup();
     render(
-      <MapInfoPopup
+      <PlaceDetailsPanel
         {...defaultProps}
         popupLngLat={{ lng: 10.123456789, lat: 50.987654321 }}
       />
@@ -176,7 +173,7 @@ describe('MapInfoPopup', () => {
 
   it('should have copy buttons for coordinate rows with copyable values', async () => {
     const user = userEvent.setup();
-    render(<MapInfoPopup {...defaultProps} />);
+    render(<PlaceDetailsPanel {...defaultProps} />);
 
     await openCoordinatesTab(user);
 
@@ -188,7 +185,7 @@ describe('MapInfoPopup', () => {
 
   it('should not have copy button for elevation (non-copyable value)', async () => {
     const user = userEvent.setup();
-    render(<MapInfoPopup {...defaultProps} />);
+    render(<PlaceDetailsPanel {...defaultProps} />);
 
     await openCoordinatesTab(user);
 
@@ -198,8 +195,122 @@ describe('MapInfoPopup', () => {
   });
 
   it('should have a copy button for the place name', () => {
-    render(<MapInfoPopup {...defaultProps} />);
+    render(<PlaceDetailsPanel {...defaultProps} />);
 
     expect(screen.getByTestId('place-copy-button')).toBeInTheDocument();
+  });
+
+  it('should show directions actions under the place name on the directions tab', async () => {
+    const onDirectionsFromHere = vi.fn();
+    const onAddViaPoint = vi.fn();
+    const onDirectionsToHere = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <PlaceDetailsPanel
+        {...defaultProps}
+        onDirectionsFromHere={onDirectionsFromHere}
+        onAddViaPoint={onAddViaPoint}
+        onDirectionsToHere={onDirectionsToHere}
+      />
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Directions from here' })
+    );
+    await user.click(screen.getByRole('button', { name: 'Add as via point' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Directions to here' })
+    );
+
+    expect(onDirectionsFromHere).toHaveBeenCalledTimes(1);
+    expect(onAddViaPoint).toHaveBeenCalledTimes(1);
+    expect(onDirectionsToHere).toHaveBeenCalledTimes(1);
+  });
+
+  it('should show the center-isochrones action above coordinates on the isochrones tab', async () => {
+    const onCenterIsochronesHere = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <PlaceDetailsPanel
+        {...defaultProps}
+        onCenterIsochronesHere={onCenterIsochronesHere}
+      />
+    );
+
+    await openCoordinatesTab(user);
+    await user.click(
+      screen.getByRole('button', { name: 'Center isochrones here' })
+    );
+
+    expect(onCenterIsochronesHere).toHaveBeenCalledTimes(1);
+  });
+
+  it('should show a mobile peek with a pull-up affordance that expands the panel', async () => {
+    const user = userEvent.setup();
+    render(<PlaceDetailsPanel {...defaultProps} />);
+
+    expect(screen.getByTestId('place-details-mobile-title')).toHaveTextContent(
+      'Brandenburg Gate'
+    );
+    expect(screen.getByText('Pull up for details')).toBeInTheDocument();
+
+    const toggle = screen.getByTestId('toggle-place-details-button');
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('should not label the directions actions with visible text', () => {
+    render(<PlaceDetailsPanel {...defaultProps} />);
+
+    const actions = screen.getByTestId('place-directions-actions');
+    expect(actions).toHaveTextContent('');
+    expect(
+      screen.getByRole('button', { name: 'Directions from here' })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Add as via point' })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Directions to here' })
+    ).toBeInTheDocument();
+  });
+
+  it('should label the save tab "Saved" and show saved details', async () => {
+    const onRemoveSavedLocation = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <PlaceDetailsPanel
+        {...defaultProps}
+        savedLocation={{
+          list: {
+            id: 'list-1',
+            name: 'Favourites',
+            icon: '⭐',
+            locations: [],
+          },
+          location: {
+            id: 'loc-1',
+            name: 'Brandenburg Gate',
+            notes: 'Best at sunset',
+            lng: 10.123456,
+            lat: 50.654321,
+          },
+        }}
+        onRemoveSavedLocation={onRemoveSavedLocation}
+      />
+    );
+
+    expect(screen.queryByRole('tab', { name: 'Save' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Saved' }));
+    expect(screen.getByTestId('saved-location-details')).toHaveTextContent(
+      'Favourites'
+    );
+    expect(
+      screen.getByTestId('saved-location-details-notes')
+    ).toHaveTextContent('Best at sunset');
+
+    await user.click(screen.getByTestId('delete-saved-location-popup-button'));
+    expect(onRemoveSavedLocation).toHaveBeenCalledTimes(1);
   });
 });

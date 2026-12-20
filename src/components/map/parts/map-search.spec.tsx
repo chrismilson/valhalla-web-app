@@ -86,6 +86,18 @@ describe('MapSearch', () => {
     });
   });
 
+  it('should notify the caller with the selected place', async () => {
+    const onPlaceSelect = vi.fn();
+    render(<MapSearch onPlaceSelect={onPlaceSelect} />);
+
+    await userEvent.setup().click(screen.getByTestId('select-result'));
+
+    expect(onPlaceSelect).toHaveBeenCalledWith({
+      title: 'Flinders Station',
+      addressindex: 2,
+    });
+  });
+
   it('should not render the clear button when there is nothing to clear', () => {
     render(<MapSearch />);
     expect(

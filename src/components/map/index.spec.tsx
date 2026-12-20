@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   render,
@@ -130,6 +131,7 @@ const mockCommonState = vi.hoisted(() => ({
   directionsPanelOpen: true,
   settingsPanelOpen: false,
 }));
+const mockToggleDirections = vi.hoisted(() => vi.fn());
 
 vi.mock('@/stores/common-store', () => ({
   useCommonStore: Object.assign(
@@ -137,6 +139,7 @@ vi.mock('@/stores/common-store', () => ({
       const state = {
         ...mockCommonState,
         updateSettings: vi.fn(),
+        toggleDirections: mockToggleDirections,
       };
       return selector(state);
     }),
@@ -144,6 +147,7 @@ vi.mock('@/stores/common-store', () => ({
       getState: () => ({
         ...mockCommonState,
         updateSettings: vi.fn(),
+        toggleDirections: mockToggleDirections,
       }),
     }
   ),
@@ -299,21 +303,18 @@ vi.mock('./parts/tool-button', () => ({
 }));
 
 vi.mock('./parts/map-search', () => ({
-  MapSearch: vi.fn(() => <div data-testid="map-search">Map Search</div>),
-}));
-
-vi.mock('./parts/map-info-popup', () => ({
-  MapInfoPopup: vi.fn(({ onClose }) => (
-    <div data-testid="map-info-popup">
-      <button onClick={onClose}>Close</button>
+  MapSearch: vi.fn(({ leadingControl }: { leadingControl?: ReactNode }) => (
+    <div data-testid="map-search">
+      {leadingControl}
+      Map Search
     </div>
   )),
 }));
 
-vi.mock('./parts/map-context-menu', () => ({
-  MapContextMenu: vi.fn(({ onAddWaypoint }) => (
-    <div data-testid="map-context-menu">
-      <button onClick={() => onAddWaypoint(0)}>Add Waypoint</button>
+vi.mock('./parts/place-details-panel', () => ({
+  PlaceDetailsPanel: vi.fn(({ onClose }) => (
+    <div data-testid="place-details-panel">
+      <button onClick={onClose}>Close</button>
     </div>
   )),
 }));
@@ -362,6 +363,7 @@ describe('MapComponent', () => {
       selector(createMockDirectionsState())
     );
     mockCommonState.coordinates = [];
+    mockCommonState.directionsPanelOpen = true;
     mockIsochronesState.geocodeResults = [];
     mockMapSearchState.geocodeResults = [];
   });
@@ -448,35 +450,42 @@ describe('MapComponent', () => {
     await user.click(osmButton);
   });
 
-  it('should render left-side Directions shortcut button', () => {
+  it('should show the sidebar opener and map search when the sidebar is closed', () => {
+    mockCommonState.directionsPanelOpen = false;
     render(<MapComponent />);
-    expect(screen.getByTestId('tab-directions-button')).toBeInTheDocument();
+
+    expect(screen.getByTestId('open-sidebar-button')).toBeInTheDocument();
+    expect(screen.getByTestId('map-search')).toBeInTheDocument();
   });
 
-  it('should render left-side Isochrones shortcut button', () => {
+  it('should not render the old tab shortcut buttons', () => {
+    mockCommonState.directionsPanelOpen = false;
     render(<MapComponent />);
-    expect(screen.getByTestId('tab-isochrones-button')).toBeInTheDocument();
+
+    expect(
+      screen.queryByTestId('tab-directions-button')
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('tab-isochrones-button')
+    ).not.toBeInTheDocument();
+    expect(screen.queryByTestId('tab-tiles-button')).not.toBeInTheDocument();
   });
 
-  it('should render left-side Tiles shortcut button', () => {
-    render(<MapComponent />);
-    expect(screen.getByTestId('tab-tiles-button')).toBeInTheDocument();
-  });
-
-  it('should call navigate when Directions shortcut button is clicked', async () => {
-    const mockNavigate = vi.fn();
-    const router = await import('@tanstack/react-router');
-    vi.mocked(router.useNavigate).mockReturnValue(mockNavigate);
-
+  it('should call toggleDirections when the sidebar opener is clicked', async () => {
+    mockCommonState.directionsPanelOpen = false;
     const user = userEvent.setup();
     render(<MapComponent />);
 
-    await user.click(screen.getByTestId('tab-directions-button'));
+    await user.click(screen.getByTestId('open-sidebar-button'));
 
-    expect(mockNavigate).toHaveBeenCalledWith({
-      params: { activeTab: 'directions' },
-      hash: true,
-    });
+    expect(mockToggleDirections).toHaveBeenCalledTimes(1);
+  });
+
+  it('should hide the sidebar opener and map search while the sidebar is open', () => {
+    render(<MapComponent />);
+
+    expect(screen.queryByTestId('open-sidebar-button')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('map-search')).not.toBeInTheDocument();
   });
 
   it('should show info popup on map click after delay', async () => {
@@ -486,7 +495,7 @@ describe('MapComponent', () => {
     fireEvent.click(screen.getByTestId('map'));
 
     // popup should not appear immediately
-    expect(screen.queryByTestId('map-info-popup')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('place-details-panel')).not.toBeInTheDocument();
 
     // advance timers past the click delay (200ms)
     await act(async () => {
@@ -494,19 +503,19 @@ describe('MapComponent', () => {
     });
 
     expect(screen.getByTestId('popup')).toBeInTheDocument();
-    expect(screen.getByTestId('map-info-popup')).toBeInTheDocument();
+    expect(screen.getByTestId('place-details-panel')).toBeInTheDocument();
 
     vi.useRealTimers();
   });
 
-  it('should show context menu on right click', async () => {
+  it('should show info popup on right click', async () => {
     render(<MapComponent />);
 
     fireEvent.contextMenu(screen.getByTestId('map'));
 
     await waitFor(() => {
       expect(screen.getByTestId('popup')).toBeInTheDocument();
-      expect(screen.getByTestId('map-context-menu')).toBeInTheDocument();
+      expect(screen.getByTestId('place-details-panel')).toBeInTheDocument();
     });
   });
 
@@ -521,7 +530,7 @@ describe('MapComponent', () => {
       await vi.advanceTimersByTimeAsync(250);
     });
 
-    expect(screen.getByTestId('map-info-popup')).toBeInTheDocument();
+    expect(screen.getByTestId('place-details-panel')).toBeInTheDocument();
 
     // use real timers for user interaction
     vi.useRealTimers();
@@ -529,7 +538,9 @@ describe('MapComponent', () => {
     await user.click(screen.getByRole('button', { name: 'Close' }));
 
     await waitFor(() => {
-      expect(screen.queryByTestId('map-info-popup')).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId('place-details-panel')
+      ).not.toBeInTheDocument();
     });
   });
 
@@ -674,19 +685,21 @@ describe('MapComponent', () => {
     expect(map).toHaveAttribute('data-zoom', '10');
   });
 
-  it('should close context popup when clicking on map again', async () => {
+  it('should close the info popup opened by right click when clicking on map again', async () => {
     render(<MapComponent />);
 
     fireEvent.contextMenu(screen.getByTestId('map'));
 
     await waitFor(() => {
-      expect(screen.getByTestId('map-context-menu')).toBeInTheDocument();
+      expect(screen.getByTestId('place-details-panel')).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByTestId('map'));
 
     await waitFor(() => {
-      expect(screen.queryByTestId('map-context-menu')).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId('place-details-panel')
+      ).not.toBeInTheDocument();
     });
   });
 
@@ -701,13 +714,13 @@ describe('MapComponent', () => {
       await vi.advanceTimersByTimeAsync(250);
     });
 
-    expect(screen.getByTestId('map-info-popup')).toBeInTheDocument();
+    expect(screen.getByTestId('place-details-panel')).toBeInTheDocument();
 
     // click again to close
     fireEvent.click(screen.getByTestId('map'));
 
     // popup should close immediately (no delay for closing)
-    expect(screen.queryByTestId('map-info-popup')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('place-details-panel')).not.toBeInTheDocument();
 
     vi.useRealTimers();
   });
@@ -729,7 +742,9 @@ describe('MapComponent', () => {
       });
 
       // popup should not appear because double-click cancelled it
-      expect(screen.queryByTestId('map-info-popup')).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId('place-details-panel')
+      ).not.toBeInTheDocument();
 
       vi.useRealTimers();
     });
@@ -744,7 +759,9 @@ describe('MapComponent', () => {
       fireEvent.click(map);
 
       // popup should not be visible yet
-      expect(screen.queryByTestId('map-info-popup')).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId('place-details-panel')
+      ).not.toBeInTheDocument();
 
       // advance only 100ms (less than 200ms delay)
       await act(async () => {
@@ -760,7 +777,9 @@ describe('MapComponent', () => {
       });
 
       // popup should still not appear
-      expect(screen.queryByTestId('map-info-popup')).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId('place-details-panel')
+      ).not.toBeInTheDocument();
 
       vi.useRealTimers();
     });
@@ -781,7 +800,9 @@ describe('MapComponent', () => {
       fireEvent.click(map);
 
       // popup should not be visible yet
-      expect(screen.queryByTestId('map-info-popup')).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId('place-details-panel')
+      ).not.toBeInTheDocument();
 
       // second tap within 300ms threshold (simulating double-tap)
       await act(async () => {
@@ -795,7 +816,9 @@ describe('MapComponent', () => {
       });
 
       // popup should not appear because double-tap cancelled it
-      expect(screen.queryByTestId('map-info-popup')).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId('place-details-panel')
+      ).not.toBeInTheDocument();
 
       vi.useRealTimers();
     });
@@ -813,7 +836,9 @@ describe('MapComponent', () => {
       fireEvent.click(map);
 
       // popup should not be visible yet
-      expect(screen.queryByTestId('map-info-popup')).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId('place-details-panel')
+      ).not.toBeInTheDocument();
 
       // multi-finger touch (pinch gesture) should cancel pending popup
       await act(async () => {
@@ -832,7 +857,9 @@ describe('MapComponent', () => {
       });
 
       // popup should not appear because multi-touch cancelled it
-      expect(screen.queryByTestId('map-info-popup')).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId('place-details-panel')
+      ).not.toBeInTheDocument();
 
       vi.useRealTimers();
     });
@@ -855,7 +882,7 @@ describe('MapComponent', () => {
       });
 
       // popup should appear since no second tap occurred
-      expect(screen.getByTestId('map-info-popup')).toBeInTheDocument();
+      expect(screen.getByTestId('place-details-panel')).toBeInTheDocument();
 
       vi.useRealTimers();
     });
@@ -1005,7 +1032,9 @@ describe('MapComponent', () => {
           await vi.advanceTimersByTimeAsync(250);
         });
 
-        expect(screen.queryByTestId('map-info-popup')).not.toBeInTheDocument();
+        expect(
+          screen.queryByTestId('place-details-panel')
+        ).not.toBeInTheDocument();
       } finally {
         vi.useRealTimers();
       }
@@ -1188,6 +1217,7 @@ describe('MapComponent', () => {
       expect(mockMapRef.flyTo).toHaveBeenCalledWith({
         center: [13.3, 52.4],
       });
+      expect(screen.getByTestId('place-details-panel')).toBeInTheDocument();
       // Search selection never touches the tab queries.
       expect(mockDirectionsRefetch).not.toHaveBeenCalled();
       expect(mockIsochronesRefetch).not.toHaveBeenCalled();
@@ -1457,13 +1487,14 @@ describe('MapComponent', () => {
       });
     });
 
-    it('should not show context menu on right click in tiles tab', () => {
+    it('should not show the info popup on right click in tiles tab', () => {
       render(<MapComponent />);
 
       fireEvent.contextMenu(screen.getByTestId('map'));
 
-      // Context menu should not appear in tiles tab
-      expect(screen.queryByTestId('map-context-menu')).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId('place-details-panel')
+      ).not.toBeInTheDocument();
     });
 
     it('should not show info popup on click in tiles tab', async () => {
@@ -1481,7 +1512,9 @@ describe('MapComponent', () => {
       });
 
       // should not show info popup (only tiles popup behavior)
-      expect(screen.queryByTestId('map-info-popup')).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId('place-details-panel')
+      ).not.toBeInTheDocument();
 
       vi.useRealTimers();
     });

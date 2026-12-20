@@ -2,12 +2,6 @@ import { ReactComponent as BikeSvg } from '@/images/bike.svg';
 import { ReactComponent as PedestrianSvg } from '@/images/pedestrian.svg';
 import { ReactComponent as TrainSvg } from '@/images/train.svg';
 import type { Profile } from '@/stores/common-store';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from './ui/tooltip';
 import { ToggleGroup, ToggleGroupItem } from './ui/toggle-group';
 import { useCallback } from 'react';
 import { useCommonStore } from '@/stores/common-store';
@@ -48,40 +42,34 @@ export const ProfilePicker = ({
 
   return (
     <div className="flex flex-col gap-2">
-      <TooltipProvider>
-        <ToggleGroup
-          type="single"
-          variant="outline"
-          size="lg"
-          value={activeProfile}
-          className="[&_button]:h-12 [&_button]:min-w-12 [&_button]:px-1"
-          onValueChange={(value: Profile) => {
-            if (value && value !== activeProfile) {
-              handleUpdateProfile(value);
-            }
-          }}
-        >
-          {profiles.map((profile, i) => (
-            <Tooltip key={i}>
-              <TooltipTrigger asChild>
-                <ToggleGroupItem
-                  value={profile.value}
-                  aria-label={`Select ${profile.label} profile`}
-                  data-testid={`profile-button-` + profile.value}
-                  data-state={profile.value === activeProfile ? 'on' : 'off'}
-                >
-                  {profile.value === activeProfile && loading ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    iconMap[profile.value as keyof typeof iconMap]
-                  )}
-                </ToggleGroupItem>
-              </TooltipTrigger>
-              <TooltipContent>{profile.label}</TooltipContent>
-            </Tooltip>
-          ))}
-        </ToggleGroup>
-      </TooltipProvider>
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        size="lg"
+        value={activeProfile}
+        className="[&_button]:h-12 [&_button]:min-w-12 [&_button]:px-1"
+        onValueChange={(value: Profile) => {
+          if (value && value !== activeProfile) {
+            handleUpdateProfile(value);
+          }
+        }}
+      >
+        {profiles.map((profile, i) => (
+          <ToggleGroupItem
+            key={i}
+            value={profile.value}
+            aria-label={`Select ${profile.label} profile`}
+            data-testid={`profile-button-` + profile.value}
+            data-state={profile.value === activeProfile ? 'on' : 'off'}
+          >
+            {profile.value === activeProfile && loading ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              iconMap[profile.value as keyof typeof iconMap]
+            )}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
     </div>
   );
 };

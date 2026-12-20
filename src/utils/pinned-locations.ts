@@ -16,6 +16,8 @@ export const pinnedLocationListSchema = z.object({
   id: z.string().trim().min(1).max(128),
   name: z.string().trim().min(1).max(200),
   icon: z.string().trim().min(1).max(64),
+  // Older saved documents predate per-list map visibility; missing means visible.
+  visible: z.boolean().optional(),
   locations: z.array(pinnedLocationSchema).max(5000),
 });
 
@@ -48,6 +50,30 @@ export function setPinnedLocationLists(lists: PinnedLocationList[]): void {
     return;
   }
   localStorage.setItem(PINNED_LISTS_STORAGE_KEY, JSON.stringify(lists));
+}
+
+export function parsePinnedLocationLists(
+  jsonText: string
+): PinnedLocationList[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch {
+    throw new Error('The selected file is not valid JSON.');
+  }
+  const result = pinnedLocationListsSchema.safeParse(parsed);
+  if (!result.success) {
+    throw new Error(
+      'The selected file is not a valid saved location lists JSON file.'
+    );
+  }
+  return result.data;
+}
+
+export function isPinnedListVisible(
+  list: Pick<PinnedLocationList, 'visible'>
+): boolean {
+  return list.visible !== false;
 }
 
 export function createPinnedId(): string {
