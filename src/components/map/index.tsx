@@ -55,6 +55,8 @@ import { DawarichLocate } from './parts/dawarich-locate';
 import { MapContextMenu } from './parts/map-context-menu';
 import { RouteHoverPopup } from './parts/route-hover-popup';
 import { TilesInfoPopup } from './parts/tiles-info-popup';
+import { SavedLocationMarker } from './parts/saved-location-marker';
+import { SavedLocationPopup } from './parts/saved-location-popup';
 import {
   VALHALLA_EDGES_LAYER_ID,
   VALHALLA_NODES_LAYER_ID,
@@ -78,6 +80,8 @@ import { useDirectionsStore } from '@/stores/directions-store';
 import { useIsochronesStore } from '@/stores/isochrones-store';
 import { useSearchAreaStore } from '@/stores/search-area-store';
 import { useMapSearchStore } from '@/stores/map-search-store';
+import { usePinnedLocationsStore } from '@/stores/pinned-locations-store';
+import { formatSavedLocationName } from '@/utils/pinned-locations';
 import { useDawarichLocationsQuery } from '@/hooks/use-dawarich-queries';
 import type { LastKnownLocation } from '@/utils/dawarich';
 import { formatDistanceToNow } from 'date-fns';
@@ -133,6 +137,10 @@ export const MapComponent = () => {
   const { style, wps } = useSearch({ from: '/$activeTab' });
   const [showInfoPopup, setShowInfoPopup] = useState(false);
   const [showContextPopup, setShowContextPopup] = useState(false);
+  const [selectedSavedLocation, setSelectedSavedLocation] = useState<{
+    listId: string;
+    locationId: string;
+  } | null>(null);
   const [isHeightLoading, setIsHeightLoading] = useState(false);
   const [popupLngLat, setPopupLngLat] = useState<{
     lng: number;
@@ -150,6 +158,10 @@ export const MapComponent = () => {
     []
   );
   const [isHeightgraphExpanded, setIsHeightgraphExpanded] = useState(false);
+  const pinnedLists = usePinnedLocationsStore((state) => state.lists);
+  const deleteSavedLocation = usePinnedLocationsStore(
+    (state) => state.deleteLocation
+  );
   const waypoints = useDirectionsStore((state) => state.waypoints);
   const directionResults = useDirectionsStore((state) => state.results);
   const directionsSuccessful = useDirectionsStore((state) => state.successful);
@@ -667,6 +679,25 @@ export const MapComponent = () => {
     dawarichLocations.data,
   ]);
 
+  const savedLocationMarkers = useMemo(
+    () =>
+      pinnedLists.flatMap((list) =>
+        list.locations.map((location) => ({ list, location }))
+      ),
+    [pinnedLists]
+  );
+
+  const selectedSavedLocationEntry = useMemo(() => {
+    if (!selectedSavedLocation) return null;
+    const list = pinnedLists.find(
+      (entry) => entry.id === selectedSavedLocation.listId
+    );
+    const location = list?.locations.find(
+      (entry) => entry.id === selectedSavedLocation.locationId
+    );
+    return list && location ? { list, location } : null;
+  }, [pinnedLists, selectedSavedLocation]);
+
   // Clicking a candidate marker selects that geocode result, mirroring what
   // picking the same entry in the search dropdown does.
   const handleCandidateSelect = useCallback(
@@ -843,10 +874,13 @@ export const MapComponent = () => {
         return;
       }
 
-      // Clicks on a candidate (unselected geocode result) marker select the
-      // candidate; don't also drop the info/elevation popup underneath it.
+      // Clicks on a candidate (unselected geocode result) or saved-location
+      // marker handle their own selection; don't also drop the
+      // info/elevation popup underneath them.
       const clickTarget = event.originalEvent?.target as HTMLElement | null;
-      if (clickTarget?.closest?.('[data-candidate]')) {
+      if (
+        clickTarget?.closest?.('[data-candidate], [data-saved-location-marker]')
+      ) {
         return;
       }
 
@@ -857,6 +891,11 @@ export const MapComponent = () => {
 
       if (showInfoPopup) {
         setShowInfoPopup(false);
+        return;
+      }
+
+      if (selectedSavedLocation) {
+        setSelectedSavedLocation(null);
         return;
       }
 
@@ -923,6 +962,7 @@ export const MapComponent = () => {
       getPlace,
       showInfoPopup,
       showContextPopup,
+      selectedSavedLocation,
       cancelPendingClick,
       activeTab,
       handleMapTilesClick,
@@ -949,6 +989,7 @@ export const MapComponent = () => {
       const { lngLat } = event;
       setPopupLngLat(lngLat);
       setShowInfoPopup(false);
+      setSelectedSavedLocation(null);
       setShowContextPopup(true);
     },
     [activeTab]
@@ -1166,6 +1207,30 @@ export const MapComponent = () => {
         <IsochronePolygons />
         <IsochroneLocations />
         <SearchThisArea />
+        {/* Saved pins render before the live markers so waypoints, isochrone
+            centers, search results, candidates, and Dawarich current-location
+            dots all stack above them. */}
+        {savedLocationMarkers.map(({ list, location }) => (
+          <Marker
+            anchor="center"
+            key={`saved-${list.id}-${location.id}`}
+            longitude={location.lng}
+            latitude={location.lat}
+          >
+            <SavedLocationMarker
+              emoji={list.icon}
+              title={`${formatSavedLocationName(location)} · ${list.name}`}
+              onClick={() => {
+                setShowInfoPopup(false);
+                setShowContextPopup(false);
+                setSelectedSavedLocation({
+                  listId: list.id,
+                  locationId: location.id,
+                });
+              }}
+            />
+          </Marker>
+        ))}
         {markers.map((marker) => (
           <Marker
             anchor={marker.type === 'dawarich' ? 'center' : 'bottom'}
@@ -1257,6 +1322,29 @@ export const MapComponent = () => {
               isPlaceLoading={isPlaceLoading}
               onClose={() => {
                 setShowInfoPopup(false);
+              }}
+            />
+          </Popup>
+        )}
+
+        {selectedSavedLocationEntry && (
+          <Popup
+            longitude={selectedSavedLocationEntry.location.lng}
+            latitude={selectedSavedLocationEntry.location.lat}
+            closeButton={false}
+            closeOnClick={false}
+            maxWidth="none"
+          >
+            <SavedLocationPopup
+              list={selectedSavedLocationEntry.list}
+              location={selectedSavedLocationEntry.location}
+              onClose={() => setSelectedSavedLocation(null)}
+              onDelete={() => {
+                deleteSavedLocation(
+                  selectedSavedLocationEntry.list.id,
+                  selectedSavedLocationEntry.location.id
+                );
+                setSelectedSavedLocation(null);
               }}
             />
           </Popup>

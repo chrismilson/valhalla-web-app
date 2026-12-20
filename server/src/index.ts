@@ -40,7 +40,11 @@ async function main(): Promise<void> {
     await migrateWithRetry(store);
   }
 
-  const app = buildApp({ verifier, store });
+  const app = buildApp({
+    verifier,
+    store,
+    historyRetentionDays: config.historyRetentionDays,
+  });
   app.addHook('onClose', async () => {
     await store.close();
   });

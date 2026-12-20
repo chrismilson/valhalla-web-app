@@ -29,9 +29,10 @@ export type SearchParamsSchema = z.infer<typeof searchParamsSchema>;
 
 export const VALID_TABS = [
   'directions',
+  'lists',
+  'locations',
   'isochrones',
   'tiles',
-  'locations',
 ] as const;
 export type ValidTab = (typeof VALID_TABS)[number];
 

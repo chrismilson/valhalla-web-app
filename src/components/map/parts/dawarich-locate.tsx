@@ -78,7 +78,7 @@ class DawarichLocateControl implements maplibregl.IControl {
 // geolocation API: it fetches the account's last known point plus the last
 // shared positions of family members, marks them on the map and flies to
 // them. With no API key (or a rejected one) useDawarichLocate sends the user
-// to the Locations settings tab instead.
+// to the Location settings tab instead.
 export const DawarichLocate = ({ flyToLocations }: DawarichLocateProps) => {
   const locate = useDawarichLocate();
   const { isFetching } = useDawarichLocationsQuery();

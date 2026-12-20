@@ -15,6 +15,7 @@ import {
 import { convertDDToDMS } from '../utils';
 import { webSearchUrl } from '@/utils/web-search';
 import type { PlaceLabel } from '@/utils/photon';
+import { SaveLocationForm } from './save-location-form';
 
 interface MapInfoPopupProps {
   popupLngLat: { lng: number; lat: number };
@@ -65,6 +66,7 @@ export function MapInfoPopup({
       <Tabs defaultValue="place">
         <TabsList className="mr-8">
           <TabsTrigger value="place">Place</TabsTrigger>
+          <TabsTrigger value="save">Save</TabsTrigger>
           <TabsTrigger value="coordinates">Coordinates</TabsTrigger>
         </TabsList>
 
@@ -123,6 +125,15 @@ export function MapInfoPopup({
               No place name found — see the Coordinates tab
             </div>
           )}
+        </TabsContent>
+
+        <TabsContent value="save">
+          <SaveLocationForm
+            lng={popupLngLat.lng}
+            lat={popupLngLat.lat}
+            placeName={place?.name}
+            onClose={onClose}
+          />
         </TabsContent>
 
         <TabsContent value="coordinates" className="flex flex-col gap-2">

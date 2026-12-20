@@ -32,7 +32,7 @@ export function useDawarichLocationsQuery() {
 // directions tab's per-waypoint button): fetches through
 // queryClient.fetchQuery with the store's key read at call time, so saving a
 // new key in the settings tab immediately applies. With no key (or a
-// rejected one) it opens the Locations settings tab and returns null;
+// rejected one) it opens the Location settings tab and returns null;
 // other failures toast and return null. A resolved empty list is returned
 // as-is — empty means "no dawarich data yet", which callers surface
 // themselves.
@@ -55,7 +55,7 @@ export function useDawarichLocate() {
     } catch (error) {
       if (error instanceof DawarichAuthError) {
         toast.error(
-          'Dawarich rejected the API key. Check it on the Locations tab.'
+          'Dawarich rejected the API key. Check it on the Location tab.'
         );
         openLocationSettings();
       } else {
@@ -66,7 +66,7 @@ export function useDawarichLocate() {
   }, [queryClient]);
 }
 
-// Sends the user to the Locations settings tab, opening the sidebar first if
+// Sends the user to the Location settings tab, opening the sidebar first if
 // it's closed (the tab lives inside the RoutePlanner sheet). Same shape as
 // the map's handleNavigateToTab.
 export function openLocationSettings(): void {

@@ -1,3 +1,5 @@
+export const DEFAULT_HISTORY_RETENTION_DAYS = 30;
+
 export interface ServerConfig {
   host: string;
   port: number;
@@ -5,12 +7,25 @@ export interface ServerConfig {
   oidcAudience: string;
   databaseUrl?: string;
   autoMigrate: boolean;
+  historyRetentionDays: number;
 }
 
 function requiredEnv(env: NodeJS.ProcessEnv, name: string): string {
   const value = env[name]?.trim();
   if (!value) throw new Error(`${name} is required`);
   return value;
+}
+
+function parseHistoryRetentionDays(raw: string | undefined): number {
+  const value = raw?.trim();
+  if (!value) return DEFAULT_HISTORY_RETENTION_DAYS;
+  const days = Number(value);
+  if (!Number.isFinite(days) || days <= 0) {
+    throw new Error(
+      `HISTORY_RETENTION_DAYS must be a positive number of days (got ${JSON.stringify(raw)})`
+    );
+  }
+  return days;
 }
 
 function parsePort(raw: string | undefined): number {
@@ -38,5 +53,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     oidcAudience,
     databaseUrl: env.DATABASE_URL?.trim() || undefined,
     autoMigrate: env.DB_AUTO_MIGRATE?.trim().toLowerCase() !== 'false',
+    historyRetentionDays: parseHistoryRetentionDays(env.HISTORY_RETENTION_DAYS),
   };
 }

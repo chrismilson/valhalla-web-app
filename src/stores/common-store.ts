@@ -40,7 +40,7 @@ type CommonStore = CommonState & CommonActions;
 
 // The left panel starts closed; it auto-opens when the initial URL carries a
 // `wps` permalink (a shared trip or isochrone), or when deep-linking to the
-// Locations tab (the sync login callback lands there).
+// Location tab (the sync login callback lands there).
 const DEFAULT_PANEL_OPEN =
   typeof window !== 'undefined' &&
   (new URLSearchParams(window.location.search).has('wps') ||

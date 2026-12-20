@@ -3,6 +3,7 @@ import { DirectionsControl } from './directions/directions';
 import { IsochronesControl } from './isochrones/isochrones';
 import { DataInfoTable } from './data-info-table';
 import { LocationsPanel } from './locations/locations-panel';
+import { ListsPanel } from './lists/lists-panel';
 
 const TilesControl = lazy(() =>
   import('./tiles/tiles').then((module) => ({ default: module.TilesControl }))
@@ -31,6 +32,14 @@ const TAB_CONFIG = {
     title: 'Directions',
     description: 'Plan a route between multiple locations',
   },
+  lists: {
+    title: 'Lists',
+    description: 'Manage saved location lists',
+  },
+  locations: {
+    title: 'Location',
+    description: 'Location settings, e.g. the Dawarich API key',
+  },
   isochrones: {
     title: 'Isochrones',
     description: 'Calculate reachable areas from a location',
@@ -38,10 +47,6 @@ const TAB_CONFIG = {
   tiles: {
     title: 'Tiles',
     description: 'View and manage map tiles',
-  },
-  locations: {
-    title: 'Locations',
-    description: 'Location settings, e.g. the Dawarich API key',
   },
 } as const;
 
@@ -102,20 +107,37 @@ export const RoutePlanner = () => {
               <TabsTrigger
                 value="directions"
                 data-testid="directions-tab-button"
+                className="px-1.5"
               >
                 Directions
               </TabsTrigger>
               <TabsTrigger
+                value="lists"
+                data-testid="lists-tab-button"
+                className="px-1.5"
+              >
+                Lists
+              </TabsTrigger>
+              <TabsTrigger
+                value="locations"
+                data-testid="locations-tab-button"
+                className="px-1.5"
+              >
+                Location
+              </TabsTrigger>
+              <TabsTrigger
                 value="isochrones"
                 data-testid="isochrones-tab-button"
+                className="px-1.5"
               >
                 Isochrones
               </TabsTrigger>
-              <TabsTrigger value="tiles" data-testid="tiles-tab-button">
+              <TabsTrigger
+                value="tiles"
+                data-testid="tiles-tab-button"
+                className="px-1.5"
+              >
                 Tiles
-              </TabsTrigger>
-              <TabsTrigger value="locations" data-testid="locations-tab-button">
-                Locations
               </TabsTrigger>
             </TabsList>
             <Button
@@ -132,17 +154,25 @@ export const RoutePlanner = () => {
             </SheetDescription>
           </SheetHeader>
 
-          {activeTab !== 'tiles' && (
-            <div className="px-2 mb-1">
-              <ProfilePicker
-                loading={loading}
-                onProfileChange={handleProfileChange}
-              />
-            </div>
-          )}
+          {activeTab !== 'tiles' &&
+            activeTab !== 'locations' &&
+            activeTab !== 'lists' && (
+              <div className="px-2 mb-1">
+                <ProfilePicker
+                  loading={loading}
+                  onProfileChange={handleProfileChange}
+                />
+              </div>
+            )}
 
           <TabsContent value="directions" className="flex flex-col gap-3 px-2">
             <DirectionsControl />
+          </TabsContent>
+          <TabsContent value="lists" className="flex flex-col gap-3 px-2">
+            <ListsPanel />
+          </TabsContent>
+          <TabsContent value="locations" className="flex flex-col gap-3 px-2">
+            <LocationsPanel />
           </TabsContent>
           <TabsContent value="isochrones" className="flex flex-col gap-3 px-2">
             <IsochronesControl />
@@ -154,9 +184,6 @@ export const RoutePlanner = () => {
             <Suspense fallback={<div>Loading...</div>}>
               <TilesControl />
             </Suspense>
-          </TabsContent>
-          <TabsContent value="locations" className="flex flex-col gap-3 px-2">
-            <LocationsPanel />
           </TabsContent>
 
           {activeTab !== 'tiles' && (

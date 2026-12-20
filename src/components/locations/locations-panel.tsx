@@ -16,7 +16,7 @@ import {
   saveSyncedDawarichApiKey,
 } from '@/utils/sync';
 
-// The "Locations" tab: where the Dawarich API key lives. It backs the
+// The "Location" tab: where the Dawarich API key lives. It backs the
 // top-right map locate control and the directions tab's per-waypoint
 // "current location" buttons, which both fetch last-known positions from
 // dawarich through the same-origin /dawarich proxy. The key is a full

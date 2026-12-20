@@ -34,7 +34,7 @@ Husky `pre-commit` runs `npm run typecheck && npx lint-staged` (eslint --fix on 
 - **React 18** + **TypeScript** (strict, `noUncheckedIndexedAccess`, `verbatimModuleSyntax`) + **Vite 7**
 - **TanStack Router** (code-based, not file-based — see `src/routes.tsx`)
 - **TanStack Query** for all Valhalla/Nominatim fetches
-- **Zustand** + `immer` + `devtools` middleware for client state (3 stores in `src/stores/`)
+- **Zustand** + `immer` + `devtools` middleware for client state (5 stores in `src/stores/`)
 - **Tailwind CSS v4** via `@tailwindcss/vite` + **shadcn/ui** (style `new-york`, base `slate`, lucide icons; see `components.json`)
 - **maplibre-gl** + **react-map-gl** + `@watergis/maplibre-gl-terradraw` for drawing exclude-polygons
 - **react-day-picker** (used by the shadcn `Calendar` primitive that powers the date/time button)
@@ -52,7 +52,8 @@ src/index.tsx                      Mounts <RouterProvider> wrapped in TanStackQu
    └─ rootRoute → RootComponent    Renders <Outlet/> + dev-only TanStack devtools
       ├─ '/'                       beforeLoad redirects to '/directions'
       └─ '/$activeTab'             component=<App/>; validateSearch=zodValidator(searchParamsSchema)
-                                   activeTab ∈ {'directions','isochrones','tiles','locations'}; invalid → redirect
+                                   activeTab ∈ {'directions','lists','locations','isochrones','tiles'}; invalid → redirect
+                                   (tab labels: Directions, Lists, Location, Isochrones, Tiles)
 ```
 
 `<App/>` (`src/app.tsx`) wraps everything in `MapProvider` and renders three siblings: `MapComponent`, `RoutePlanner`, `SettingsPanel`, plus a sonner `<Toaster/>`.
@@ -67,12 +68,13 @@ The Vite `base` is derived from `package.json` `homepage` (see `vite.config.ts �
 
 ### State
 
-Four Zustand stores, each with `immer` + `devtools`:
+Five Zustand stores, each with `immer` + `devtools`:
 
 - `src/stores/common-store.ts` — settings panel/directions panel open state, costing settings, dateTime, map-ready flag. `Profile` enum and `profileEnum` zod schema live here.
 - `src/stores/directions-store.ts` — waypoints (with geocode results), route results, highlighted maneuver, optimized-route flag, active-route index.
 - `src/stores/isochrones-store.ts` — input/result, range/interval/denoise/generalize, color palette, opacity.
 - `src/stores/map-search-store.ts` — floating map-search tool: input + geocode results, tab-independent; selection just flies the map.
+- `src/stores/pinned-locations-store.ts` — saved location lists (`lists: { id, name, icon, locations[] }`) with localStorage persistence (`src/utils/pinned-locations.ts`); shared by the Lists tab, map markers, and the popup Save tab.
 
 Plus `src/stores/search-area-store.ts` (plain devtools, no immer) — the single
 most recent geocode query for the map's floating "search this area" button.
@@ -130,7 +132,8 @@ flavor. Two things to know:
 ### Components
 
 - `src/components/map/` — MapLibre map. `index.tsx` is the orchestrator; `parts/` holds map sublayers (route lines, isochrone polygons, hover popups, draw controls, marker icons). `valhalla-layers.ts` defines internal Valhalla edge/node/shortcut/access-restriction MVT layer IDs.
-- `src/components/directions/`, `src/components/isochrones/`, `src/components/tiles/` — the three tab panels.
+- `src/components/directions/`, `src/components/isochrones/`, `src/components/tiles/`, `src/components/locations/`, `src/components/lists/` — the sidebar tab panels.
+- **Saved location lists (pins)**: the `Lists` sidebar tab (`src/components/lists/lists-panel.tsx`, list cards with edit/delete and per-location notes edit/delete) manages lists of name + arbitrary emoji icon. `MapComponent` renders every saved location as a small `SavedLocationMarker` (`src/components/map/parts/saved-location-marker.tsx`): the list emoji on a solid theme-aware circle (`ListIcon`, `bg-background` light/dark). Saved markers are rendered before the live `markers` list so waypoints, isochrone centers, search results, candidates, and Dawarich current-location dots stack above them. Clicking a saved marker opens `SavedLocationPopup` (name, notes, remove). The map click popup (`MapInfoPopup`) has a `Save` tab after `Place` (`src/components/map/parts/save-location-form.tsx`) that adds the clicked point to a selected list with optional notes, using the reverse-geocoded place name as the location label (a display label snapshot; not editable yet). Each saved location has its own generated UUID `id`, independent of the reverse-geocoded name, so same-named places remain distinct; a location belongs to one list (the list it is nested under), and saving the same place to another list creates another entry. Click-away closes popups as before; saved pins carry `data-saved-location-marker` so the map click handler ignores their clicks. The sidebar tab order is Directions, Lists, Location (route slug stays `locations` for the OIDC redirect), Isochrones, Tiles; `ProfilePicker` only renders on Directions and Isochrones.
 - Permalinks (`wps` URL param ↔ waypoints/isochrone center) are handled by `src/hooks/use-directions-permalink.ts` / `use-isochrones-permalink.ts`, called from `RoutePlanner`. They must **not** live inside the tab panels: `SheetContent` unmounts while the sidebar is closed (the default unless the URL carries a `wps` permalink, which auto-opens it).
 - `src/components/quick-settings.tsx` — left-sidebar "Quick Settings" collapsible panel. Hosts the most-used controls inline so they're visible without opening the advanced panel: a ferry icon button (a state-decorated `IconEnumButton`), a `DateTimeButton`, and the directions language picker. Used by both the directions and isochrones tabs (the latter passes `showLanguage={false}`). Also owns the URL ↔ store sync for `use_ferry`/`alternates`/`lang`. There are deliberately no bus/rail toggles here: transit preferences are manifested as route options by the fan-out described above (the advanced panel's `use_bus`/`use_rail`/`mode_factor` sliders remain the base the variants build on). Renders the `SettingsButton` ("Advanced settings") at the bottom — that's the entry point to `SettingsPanel`.
 - `src/components/settings-panel/` — full ("advanced") costing options panel. `settings-options.ts` holds `settingsInit`, `settingsInitTruckOverride`, the per-profile `profileSettings` / `generalSettings` lists, and the `languageOptions` / language storage helpers. `settings-panel.tsx` renders `Profile Settings` + `General Settings`, including the `alternates` slider (directions tab only, via `DIRECTIONS_ONLY_PARAMS`). `use_highways` / `use_tolls` / `use_ferry` are **0–1 sliders here and the single source of truth**: the QuickSettings icons are presets (no/yes/preferred → 0/0.5/1) that write the slider value, and they show a trigger-only "custom" state when the slider holds any other value. `QUICK_SETTING_PARAMS` are kept when `resetSettings` runs (cross-profile, URL-permalinked).
@@ -142,28 +145,48 @@ flavor. Two things to know:
 - **Valhalla base URL**: `getBaseUrl()` in `src/utils/base-url.ts` reads `localStorage['valhalla_base_url']` first, then falls back to `VITE_VALHALLA_URL`. The settings panel lets users override and `testConnection()` validates by hitting `/status` and checking `available_actions` includes `route` and `isochrone`.
 - **Client ID header**: Valhalla requests to the **default** server send `X-Client-Id: ${VITE_CLIENT_ID}` (via `getValhallaHeaders()` in `src/utils/valhalla.ts`). Requests to any custom server send no custom headers and no `Content-Type`, so they stay CORS-"simple": a bare `valhalla_service` (e.g. `localhost:8002`) answers OPTIONS preflights with 405; production only works because nginx answers them. `src/index.tsx` warns at startup if it's unset or `unknown-web-app`. Production CI sets it to `public-web-app`.
 - **Nominatim**: `src/utils/nominatim.ts`, base URL from `VITE_NOMINATIM_URL`.
-- **Dawarich last-known locations** (added 2026-12-09, reworked same day): two consumers share `useDawarichLocate` (`src/hooks/use-dawarich-queries.ts`): the map's top-right locate control (`src/components/map/parts/dawarich-locate.tsx` — a custom `maplibregl.IControl` registered via `useControl`, positioned top-right, replacing the removed react-map-gl `GeolocateControl`; it can't be the stock control because that button is hardwired to `navigator.geolocation` with no click hook) and the directions tab's per-waypoint "use current location" button (`src/components/directions/waypoints/waypoint-item.tsx`), which sets the waypoint via `setWaypointFromCoords`, reverse-geocoding the point with photon first so the input shows an address (falls back to raw coordinates on failure), and opens a DropdownMenu picker listing self + sharing family members when dawarich returns several. There is no popup anymore: a fourth sidebar tab `Locations` (`src/components/locations/locations-panel.tsx`, registered in route-planner.tsx `TAB_CONFIG` + `VALID_TABS` in `src/utils/route-schemas.ts`) hosts the API key management (password input, save with immediate validation via `fetchLastKnownLocations`, remove, masked status line, link to dawarich.shlappas.com/users/edit). `useDawarichLocate` fetches via `queryClient.fetchQuery` with the store key read at call time (a captured refetch would race a just-saved key); it returns `null` and calls `openLocationSettings()` (opens the RoutePlanner sheet if closed, navigates to `/$activeTab` `'locations'`) when there's no key or a 401; other errors toast. Key notes still holding: full account credential in `localStorage['dawarich_api_key']` (`src/utils/dawarich.ts`), sent as `Authorization: Bearer` (never `?api_key=`) so it stays out of proxy logs; `GET /api/v1/points?per_page=1&order=desc` + `GET /api/v1/families/locations` (excludes the key owner) over the same-origin `/dawarich` proxy; markers are derived in `MapComponent`'s `markers` memo (type `dawarich`, rendered as `MarkerDot`s centered on the fix — solid dot inside a translucent halo, no annotation, hover tooltip with name + relative fix age, click flies to that person; per-person colors (`DAWARICH_MARKER_COLORS` in `index.tsx`: self anchors blue, members take the remaining palette in stable sorted-id order, cycling when a family outgrows it); `useDawarichLocationsQuery` auto-fetches on page load once a key is configured (`enabled: Boolean(apiKey)`, no retry) so the markers appear without a locate-button click; an empty result toasts "Dawarich has no locations for you yet."
+- **Dawarich last-known locations** (added 2026-12-09, reworked same day): two consumers share `useDawarichLocate` (`src/hooks/use-dawarich-queries.ts`): the map's top-right locate control (`src/components/map/parts/dawarich-locate.tsx` — a custom `maplibregl.IControl` registered via `useControl`, positioned top-right, replacing the removed react-map-gl `GeolocateControl`; it can't be the stock control because that button is hardwired to `navigator.geolocation` with no click hook) and the directions tab's per-waypoint "use current location" button (`src/components/directions/waypoints/waypoint-item.tsx`), which sets the waypoint via `setWaypointFromCoords`, reverse-geocoding the point with photon first so the input shows an address (falls back to raw coordinates on failure), and opens a DropdownMenu picker listing self + sharing family members when dawarich returns several. There is no popup anymore: the sidebar `Location` tab (route slug `locations`, `src/components/locations/locations-panel.tsx`, registered in route-planner.tsx `TAB_CONFIG` + `VALID_TABS` in `src/utils/route-schemas.ts`) hosts the API key management (password input, save with immediate validation via `fetchLastKnownLocations`, remove, masked status line, link to dawarich.shlappas.com/users/edit). `useDawarichLocate` fetches via `queryClient.fetchQuery` with the store key read at call time (a captured refetch would race a just-saved key); it returns `null` and calls `openLocationSettings()` (opens the RoutePlanner sheet if closed, navigates to `/$activeTab` `'locations'`) when there's no key or a 401; other errors toast. Key notes still holding: full account credential in `localStorage['dawarich_api_key']` (`src/utils/dawarich.ts`), sent as `Authorization: Bearer` (never `?api_key=`) so it stays out of proxy logs; `GET /api/v1/points?per_page=1&order=desc` + `GET /api/v1/families/locations` (excludes the key owner) over the same-origin `/dawarich` proxy; markers are derived in `MapComponent`'s `markers` memo (type `dawarich`, rendered as `MarkerDot`s centered on the fix — solid dot inside a translucent halo, no annotation, hover tooltip with name + relative fix age, click flies to that person; per-person colors (`DAWARICH_MARKER_COLORS` in `index.tsx`: self anchors blue, members take the remaining palette in stable sorted-id order, cycling when a family outgrows it); `useDawarichLocationsQuery` auto-fetches on page load once a key is configured (`enabled: Boolean(apiKey)`, no retry) so the markers appear without a locate-button click; an empty result toasts "Dawarich has no locations for you yet."
 - **Station-walk refinement**: multimodal responses connect the pedestrian network to transit platforms with synthetic teleport edges — the "Enter the ... Station" step jumps straight to the station's label point and onto the platform. The itinerary renders with valhalla's geometry first; then `refineStationWalks` (`src/utils/transit-station-walks.ts`) re-routes each such step (a pedestrian maneuver bordering a transit maneuver, floor 1m so even small-station hops are covered) as a tiny pedestrian-only request (`buildStationWalkRequest` in `src/utils/valhalla.ts`) between the maneuver's exact endpoints and patches the shapes/lengths/times back into the store (`refineRouteResults`, guarded against stale patches). Identical endpoint pairs across route variants share one request. Connections whose re-route fails or wanders (sanity cap) keep valhalla's synthetic shape.
 - **Directions step grouping**: `groupManeuverSteps` (`src/utils/maneuver-steps.ts`) collapses consecutive pedestrian maneuvers touching a transit maneuver into one labelled step ("Walk to Central Station"), expanded on its chevron. Transit maneuvers render their own always-visible ride summary — boarding and alighting station with the platform number (parsed from valhalla's depart/arrive instructions via `platformFromInstruction`) and a default-collapsed vertical ellipsis listing the intermediate stops from valhalla's `transit_info.transit_stops` (stop count follows valhalla's "(N stops)" convention; ISO stop times are sliced for wall-clock display, offset-aware). Steps carry wall-clock start times (`maneuverClock`: anchored on the first "Depart: HH:MM" transit instruction, else the picked depart-at/arrive-by time, else the client clock for "now"; no anchor → no times) with an "Arrive by HH:mm" footer.
 
-### Sync service (Dawarich key sync across browsers)
+### Sync service (Dawarich key + pinned lists sync across browsers)
 
-The Locations tab can sign in through generic OIDC (`oidc-client-ts` +
+The Location tab can sign in through generic OIDC (`oidc-client-ts` +
 `react-oidc-context`, `src/components/sync-auth-provider.tsx`) and sync the
-Dawarich API key via the small service in `server/` (deployed by the cluster
-`maps` composition at same-origin `/sync`). The app only knows
-`VITE_OIDC_ISSUER` / `VITE_OIDC_CLIENT_ID` and uses authorization-code + PKCE
-with `redirect_uri = <origin><base>locations`; the server validates bearer
-access tokens via OIDC discovery/JWKS/issuer/audience (`jose`). There are
-two pieces of client state:
+Dawarich API key and saved location lists via the small service in `server/`
+(deployed by the cluster `maps` composition at same-origin `/sync`). The app
+only knows `VITE_OIDC_ISSUER` / `VITE_OIDC_CLIENT_ID` and uses
+authorization-code + PKCE with `redirect_uri = <origin><base>locations` (the
+route slug stays plural so the Keycloak client stays valid; the tab label is
+`Location`); the server validates bearer access tokens via OIDC
+discovery/JWKS/issuer/audience (`jose`). The synced client pieces are:
 
-- `src/utils/sync.ts` — `GET/PUT/DELETE /api/v1/sync/dawarich-api-key` with
-  `Authorization: Bearer` (401 → `SyncAuthError`).
+- `src/utils/sync.ts` — `GET/PUT/DELETE /api/v1/sync/dawarich-api-key`,
+  `GET/PUT/DELETE /api/v1/sync/pinned-lists`, plus
+  `GET /api/v1/sync/pinned-lists/history` and
+  `POST /api/v1/sync/pinned-lists/restore` with `Authorization: Bearer`
+  (401 → `SyncAuthError`).
 - `src/hooks/use-sync-dawarich-key.ts` — on sign-in (or page load while
   signed in) fetches the server key and applies it to the local Dawarich
   store; the server key is canonical when present, and a null server key
   leaves any local key alone. Saving/removing in `LocationsPanel` validates
   first, then writes locally and (when signed in) syncs to the server.
+- `src/hooks/use-pinned-lists-sync.ts` (mounted in `App`) — pinned lists are
+  local-first (`localStorage` via `pinned-locations-store`); on sign-in it
+  fetches `/api/v1/sync/pinned-lists`. The server document is canonical when
+  present (`lists: null` means never synced and uploads local lists if any;
+  `lists: []` means every list was deliberately deleted and clears local).
+  While signed in, local store edits (tracked via `lastListsChange` so
+  server-applied `replaceLists` calls don't echo back) are debounced (500 ms)
+  and PUT as the whole document; edits made during the initial fetch win over
+  the fetched copy.
+- **History/restore**: every pinned-lists PUT or restore appends a snapshot
+  to `user_sync_item_history` (Postgres, auto-migrated); snapshots older than
+  `HISTORY_RETENTION_DAYS` (default 30, positive; decimals allowed) are pruned
+  on save and history listing. `ListsHistory`
+  (`src/components/lists/lists-history.tsx`) in the Lists tab shows recent
+  sync versions with timestamps/counts and a Restore button; restore replaces
+  local lists via `replaceLists` (origin `remote`, so no extra PUT).
 
 `/trips/locations` auto-opens the sidebar (`DEFAULT_PANEL_OPEN` in
 `common-store.ts`) so the OIDC redirect back from Keycloak lands on the
