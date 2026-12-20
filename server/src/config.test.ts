@@ -14,6 +14,14 @@ test('defaults pinned-list history retention to 30 days', () => {
   assert.equal(config.historyRetentionDays, 30);
 });
 
+test('defaults dataDir to /data and accepts an override', () => {
+  assert.equal(loadConfig({ ...baseEnv }).dataDir, '/data');
+  assert.equal(
+    loadConfig({ ...baseEnv, DATA_DIR: ' /var/lib/maps-sync ' }).dataDir,
+    '/var/lib/maps-sync'
+  );
+});
+
 test('accepts a configurable retention period in days', () => {
   const config = loadConfig({ ...baseEnv, HISTORY_RETENTION_DAYS: '7.5' });
   assert.equal(config.historyRetentionDays, 7.5);

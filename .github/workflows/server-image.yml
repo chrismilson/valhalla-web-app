@@ -5,7 +5,7 @@ name: Sync Server Image
 # still a static bundle uploaded separately to the maps bucket.
 #
 # The server image build is self-contained (no runtime configuration is
-# baked in; OIDC/DB env vars are supplied by the deployment).
+# baked in; OIDC/storage env vars are supplied by the deployment).
 on:
   push:
     branches: [master, 'feat/**']

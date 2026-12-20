@@ -1,31 +1,7 @@
 import { loadConfig } from './config.js';
 import { createOidcVerifier } from './auth.js';
-import { PostgresSyncStore } from './store.js';
+import { FilesystemSyncStore } from './store.js';
 import { buildApp } from './app.js';
-
-const sleep = (ms: number): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, ms));
-
-async function migrateWithRetry(
-  store: PostgresSyncStore,
-  attempts = 30,
-  delayMs = 2000
-): Promise<void> {
-  let lastError: unknown;
-  for (let attempt = 1; attempt <= attempts; attempt += 1) {
-    try {
-      await store.migrate();
-      return;
-    } catch (error) {
-      lastError = error;
-      console.error(
-        `database migration attempt ${attempt}/${attempts} failed; retrying in ${delayMs}ms`
-      );
-      await sleep(delayMs);
-    }
-  }
-  throw lastError;
-}
 
 async function main(): Promise<void> {
   const config = loadConfig();
@@ -33,12 +9,8 @@ async function main(): Promise<void> {
     issuer: config.oidcIssuer,
     audience: config.oidcAudience,
   });
-  const store = new PostgresSyncStore(
-    config.databaseUrl ? { connectionString: config.databaseUrl } : {}
-  );
-  if (config.autoMigrate) {
-    await migrateWithRetry(store);
-  }
+  const store = new FilesystemSyncStore({ dataDir: config.dataDir });
+  await store.init();
 
   const app = buildApp({
     verifier,

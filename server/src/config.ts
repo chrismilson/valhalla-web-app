@@ -5,8 +5,7 @@ export interface ServerConfig {
   port: number;
   oidcIssuer: string;
   oidcAudience: string;
-  databaseUrl?: string;
-  autoMigrate: boolean;
+  dataDir: string;
   historyRetentionDays: number;
 }
 
@@ -51,8 +50,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     port: parsePort(env.PORT),
     oidcIssuer,
     oidcAudience,
-    databaseUrl: env.DATABASE_URL?.trim() || undefined,
-    autoMigrate: env.DB_AUTO_MIGRATE?.trim().toLowerCase() !== 'false',
+    dataDir: env.DATA_DIR?.trim() || '/data',
     historyRetentionDays: parseHistoryRetentionDays(env.HISTORY_RETENTION_DAYS),
   };
 }

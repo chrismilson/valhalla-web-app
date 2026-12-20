@@ -181,7 +181,8 @@ discovery/JWKS/issuer/audience (`jose`). The synced client pieces are:
   and PUT as the whole document; edits made during the initial fetch win over
   the fetched copy.
 - **History/restore**: every pinned-lists PUT or restore appends a snapshot
-  to `user_sync_item_history` (Postgres, auto-migrated); snapshots older than
+  to the item's filesystem `history/` directory (`DATA_DIR`, atomic writes,
+  per-user/item in-process lock — single replica); snapshots older than
   `HISTORY_RETENTION_DAYS` (default 30, positive; decimals allowed) are pruned
   on save and history listing. `ListsHistory`
   (`src/components/lists/lists-history.tsx`) in the Lists tab shows recent

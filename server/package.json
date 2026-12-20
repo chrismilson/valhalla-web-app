@@ -1,7 +1,7 @@
 {
   "name": "valhalla-web-sync",
   "version": "1.0.0",
-  "description": "Personal per-user sync API for valhalla-web-app (OIDC-authenticated, currently storing the Dawarich API key).",
+  "description": "Personal per-user sync API for valhalla-web-app (OIDC-authenticated; filesystem-backed storage for the Dawarich API key and saved location lists).",
   "private": true,
   "type": "module",
   "engines": {
@@ -17,12 +17,10 @@
   "dependencies": {
     "fastify": "^5.12.10",
     "jose": "^6.3.1",
-    "pg": "^8.23.1",
     "zod": "^3.25.76"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
-    "@types/pg": "^8.23.1",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3"
   }
