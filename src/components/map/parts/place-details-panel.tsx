@@ -1,6 +1,8 @@
 import {
+  useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import {
@@ -48,9 +50,9 @@ interface PlaceDetailsPanelProps {
   isPlaceLoading: boolean;
   savedLocation?: PlaceDetailsSavedLocation | null;
   directionsPanelOpen: boolean;
-  onDirectionsFromHere?: () => void;
-  onAddViaPoint?: () => void;
-  onDirectionsToHere?: () => void;
+  onDirectionsFromHere?: (name?: string) => void;
+  onAddViaPoint?: (name?: string) => void;
+  onDirectionsToHere?: (name?: string) => void;
   onCenterIsochronesHere?: () => void;
   onRemoveSavedLocation?: () => void;
   onClose: () => void;
@@ -72,8 +74,33 @@ export function PlaceDetailsPanel({
   onClose,
 }: PlaceDetailsPanelProps) {
   const [mobileExpanded, setMobileExpanded] = useState(false);
-  const dragStartYRef = useRef<number | null>(null);
+  const [isDraggingSheet, setIsDraggingSheet] = useState(false);
+  const [dragOffset, setDragOffset] = useState<number | null>(null);
+  const [peekHeightPx, setPeekHeightPx] = useState(0);
+  const panelRef = useRef<HTMLElement>(null);
+  const dragHandleRef = useRef<HTMLDivElement>(null);
+  const dragStateRef = useRef<{
+    pointerId: number;
+    startY: number;
+    startOffset: number;
+    maxOffset: number;
+    captureTarget: Element | null;
+    dragging: boolean;
+  } | null>(null);
   const suppressToggleRef = useRef(false);
+
+  useLayoutEffect(() => {
+    const handle = dragHandleRef.current;
+    if (!handle) return;
+    const updatePeekHeight = () => {
+      const height = handle.getBoundingClientRect().height;
+      if (height > 0) setPeekHeightPx(height);
+    };
+    updatePeekHeight();
+    const observer = new ResizeObserver(updatePeekHeight);
+    observer.observe(handle);
+    return () => observer.disconnect();
+  }, []);
 
   const lngLatStr = `${popupLngLat.lng.toFixed(6)}, ${popupLngLat.lat.toFixed(6)}`;
   const latLngStr = `${popupLngLat.lat.toFixed(6)}, ${popupLngLat.lng.toFixed(6)}`;
@@ -105,22 +132,68 @@ export function PlaceDetailsPanel({
   };
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    dragStartYRef.current = event.clientY;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    const panel = panelRef.current;
+    const handle = dragHandleRef.current;
+    if (!panel || !handle) return;
+    const panelHeight =
+      panel.getBoundingClientRect().height || window.innerHeight * 0.85;
+    const handleHeight = handle.getBoundingClientRect().height;
+    const maxOffset = Math.max(0, panelHeight - handleHeight);
+    const captureTarget =
+      event.target instanceof Element &&
+      typeof event.target.setPointerCapture === 'function'
+        ? event.target
+        : event.currentTarget;
+    if (typeof captureTarget.setPointerCapture === 'function') {
+      captureTarget.setPointerCapture(event.pointerId);
+    }
+    dragStateRef.current = {
+      pointerId: event.pointerId,
+      startY: event.clientY,
+      startOffset: mobileExpanded ? 0 : maxOffset,
+      maxOffset,
+      captureTarget,
+      dragging: false,
+    };
     suppressToggleRef.current = false;
   };
 
   const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (dragStartYRef.current === null) return;
-    if (Math.abs(event.clientY - dragStartYRef.current) > 10) {
+    const dragState = dragStateRef.current;
+    if (!dragState || dragState.pointerId !== event.pointerId) return;
+    const deltaY = event.clientY - dragState.startY;
+    if (!dragState.dragging) {
+      if (Math.abs(deltaY) <= 6) return;
+      dragState.dragging = true;
       suppressToggleRef.current = true;
+      setIsDraggingSheet(true);
     }
+    const offset = Math.min(
+      dragState.maxOffset,
+      Math.max(0, dragState.startOffset + deltaY)
+    );
+    setDragOffset(offset);
+    if (event.cancelable) event.preventDefault();
   };
 
   const handlePointerUp = (event: ReactPointerEvent<HTMLDivElement>) => {
-    const startY = dragStartYRef.current;
-    dragStartYRef.current = null;
-    if (startY === null) return;
-    const deltaY = event.clientY - startY;
+    const dragState = dragStateRef.current;
+    if (!dragState || dragState.pointerId !== event.pointerId) return;
+    dragStateRef.current = null;
+    const captureTarget = dragState.captureTarget;
+    if (
+      captureTarget &&
+      typeof captureTarget.hasPointerCapture === 'function' &&
+      captureTarget.hasPointerCapture(event.pointerId) &&
+      typeof captureTarget.releasePointerCapture === 'function'
+    ) {
+      captureTarget.releasePointerCapture(event.pointerId);
+    }
+    if (!dragState.dragging) return;
+    const deltaY = event.clientY - dragState.startY;
+    setIsDraggingSheet(false);
+    setDragOffset(null);
     if (deltaY < -30) {
       setMobileExpanded(true);
     } else if (deltaY > 30) {
@@ -128,33 +201,57 @@ export function PlaceDetailsPanel({
     }
   };
 
-  const handlePointerCancel = () => {
-    dragStartYRef.current = null;
+  const handlePointerCancel = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const dragState = dragStateRef.current;
+    if (dragState && dragState.pointerId !== event.pointerId) return;
+    dragStateRef.current = null;
+    setIsDraggingSheet(false);
+    setDragOffset(null);
     suppressToggleRef.current = false;
   };
 
+  const handleLostPointerCapture = () => {
+    if (!dragStateRef.current) return;
+    dragStateRef.current = null;
+    setIsDraggingSheet(false);
+    setDragOffset(null);
+  };
+
+  const sheetStyle: CSSProperties & { '--place-sheet-peek': string } = {
+    '--place-sheet-peek': peekHeightPx > 0 ? `${peekHeightPx}px` : '4.5rem',
+    ...(isDraggingSheet && dragOffset !== null
+      ? { transform: `translateY(${dragOffset}px)`, transition: 'none' }
+      : {}),
+  };
+
   const contentClassName = cn(
-    'flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4 pt-1',
-    !mobileExpanded && 'hidden md:flex'
+    'safe-area-bottom-sheet-content flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4 pt-1',
+    !mobileExpanded && !isDraggingSheet && 'hidden md:flex'
   );
 
   return (
     <aside
+      ref={panelRef}
       aria-label="Place details"
       data-testid="place-details-panel"
+      style={sheetStyle}
       className={cn(
-        'fixed inset-x-0 bottom-0 z-40 flex max-h-[85dvh] flex-col rounded-t-xl border-t bg-background shadow-lg',
-        'md:inset-y-0 md:right-auto md:top-0 md:h-full md:w-[360px] md:max-h-none md:rounded-none md:border-t-0 md:border-r',
+        'fixed inset-x-0 bottom-0 z-40 flex h-[85dvh] flex-col overflow-hidden rounded-t-xl border-t bg-background shadow-lg transition-transform duration-200 ease-out',
+        'md:inset-y-0 md:right-auto md:top-0 md:h-full md:w-[360px] md:translate-y-0 md:rounded-none md:border-t-0 md:border-r md:transition-none',
         directionsPanelOpen ? 'md:left-[400px]' : 'md:left-0',
-        mobileExpanded && 'h-[85dvh]'
+        mobileExpanded
+          ? 'translate-y-0'
+          : 'translate-y-[calc(100%-var(--place-sheet-peek))]'
       )}
     >
       <div
-        className="flex shrink-0 flex-col gap-1 px-4 pb-3 pt-2 md:hidden"
+        ref={dragHandleRef}
+        className="safe-area-bottom-sheet-header flex shrink-0 touch-none select-none flex-col gap-1 px-4 pb-3 pt-2 md:hidden"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerCancel}
+        onLostPointerCapture={handleLostPointerCapture}
       >
         <div className="flex items-start gap-2">
           <button
@@ -198,6 +295,7 @@ export function PlaceDetailsPanel({
             variant="ghost"
             size="icon-xs"
             onClick={onClose}
+            onPointerDown={(event) => event.stopPropagation()}
             aria-label="Close"
           >
             <X className="size-4" />
@@ -287,16 +385,17 @@ export function PlaceDetailsPanel({
               className="mt-2 flex items-center justify-center gap-1.5"
               data-testid="place-directions-actions"
             >
+              <span className="text-muted-foreground text-sm">Directions:</span>
               <Button
                 type="button"
                 variant="outline"
-                size="icon-sm"
+                size="sm"
                 aria-label="Directions from here"
                 title="Directions from here"
-                onClick={onDirectionsFromHere}
+                onClick={() => onDirectionsFromHere?.(place?.name)}
                 data-testid="directions-from-here-button"
               >
-                <MapPin className="size-4" />
+                from
               </Button>
               <ArrowRight
                 aria-hidden
@@ -305,13 +404,13 @@ export function PlaceDetailsPanel({
               <Button
                 type="button"
                 variant="outline"
-                size="icon-sm"
+                size="sm"
                 aria-label="Add as via point"
                 title="Add as via point"
-                onClick={onAddViaPoint}
+                onClick={() => onAddViaPoint?.(place?.name)}
                 data-testid="add-via-point-button"
               >
-                <MapPin className="size-4" />
+                via
               </Button>
               <ArrowRight
                 aria-hidden
@@ -320,13 +419,13 @@ export function PlaceDetailsPanel({
               <Button
                 type="button"
                 variant="outline"
-                size="icon-sm"
+                size="sm"
                 aria-label="Directions to here"
                 title="Directions to here"
-                onClick={onDirectionsToHere}
+                onClick={() => onDirectionsToHere?.(place?.name)}
                 data-testid="directions-to-here-button"
               >
-                <MapPin className="size-4" />
+                to
               </Button>
             </div>
           </TabsContent>

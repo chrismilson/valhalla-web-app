@@ -15,7 +15,12 @@ export const App = () => {
       <MapComponent />
       <RoutePlanner />
       <SettingsPanel />
-      <Toaster position="bottom-center" duration={5000} richColors />
+      <Toaster
+        position="bottom-center"
+        duration={5000}
+        richColors
+        mobileOffset={{ bottom: 'calc(1rem + var(--safe-bottom))' }}
+      />
     </MapProvider>
   );
 };

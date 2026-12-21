@@ -75,6 +75,11 @@
   --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
   --sidebar-border: oklch(0.929 0.013 255.508);
   --sidebar-ring: oklch(0.704 0.04 256.788);
+  /* Safe-area insets for viewport-fit=cover; 0px on square-corner devices. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
 }
 
 .dark {
@@ -137,6 +142,44 @@ body {
     -webkit-appearance: none;
     margin: 0;
   }
+}
+
+/* Bottom-sheet chrome on notched/rounded devices: keep the drag header and
+   expanded content clear of the home indicator/rounded corners while keeping
+   the normal Tailwind spacing as the base. */
+.safe-area-bottom-sheet-header {
+  padding-bottom: calc(0.75rem + var(--safe-bottom));
+  padding-left: max(1rem, var(--safe-left));
+  padding-right: max(1rem, var(--safe-right));
+}
+
+.safe-area-bottom-sheet-content {
+  padding-bottom: calc(1rem + var(--safe-bottom));
+  padding-left: max(1rem, var(--safe-left));
+  padding-right: max(1rem, var(--safe-right));
+}
+
+/* MapLibre control corners follow the viewport safe area too (the controls
+   keep their own 10px margins). `!important` because maplibre-gl.css loads
+   after this file. */
+.maplibregl-ctrl-top-left {
+  top: var(--safe-top) !important;
+  left: var(--safe-left) !important;
+}
+
+.maplibregl-ctrl-top-right {
+  top: var(--safe-top) !important;
+  right: var(--safe-right) !important;
+}
+
+.maplibregl-ctrl-bottom-left {
+  bottom: var(--safe-bottom) !important;
+  left: var(--safe-left) !important;
+}
+
+.maplibregl-ctrl-bottom-right {
+  bottom: var(--safe-bottom) !important;
+  right: var(--safe-right) !important;
 }
 
 /* MapLibre chrome, themed via the app's CSS vars. These use `!` because

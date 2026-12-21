@@ -319,11 +319,16 @@ export const MapComponent = () => {
   }, [activeTab, refetchDirections, updateSettings, refetchIsochrones]);
 
   const updateWaypointPosition = useCallback(
-    (object: { latLng: { lat: number; lng: number }; index: number }) => {
+    (object: {
+      latLng: { lat: number; lng: number };
+      index: number;
+      name?: string;
+    }) => {
       setWaypointFromCoords(
         object.latLng.lng,
         object.latLng.lat,
-        object.index
+        object.index,
+        object.name ? { name: object.name } : undefined
       ).then(() => {
         refetchDirections();
       });
@@ -439,24 +444,28 @@ export const MapComponent = () => {
   );
 
   const handleAddWaypoint = useCallback(
-    (index: number) => {
+    (index: number, name?: string) => {
       if (!popupLngLat) return;
       closeInfoPopup();
 
       updateWaypointPosition({
         latLng: { lat: popupLngLat.lat, lng: popupLngLat.lng },
         index,
+        name,
       });
     },
     [popupLngLat, updateWaypointPosition, closeInfoPopup]
   );
 
-  const handleAddViaPoint = useCallback(() => {
-    if (!popupLngLat) return;
-    const index = waypoints.length - 1;
-    addWaypointAtIndex({ index, placeholder: popupLngLat });
-    handleAddWaypoint(index);
-  }, [popupLngLat, waypoints.length, addWaypointAtIndex, handleAddWaypoint]);
+  const handleAddViaPoint = useCallback(
+    (name?: string) => {
+      if (!popupLngLat) return;
+      const index = waypoints.length - 1;
+      addWaypointAtIndex({ index, placeholder: popupLngLat });
+      handleAddWaypoint(index, name);
+    },
+    [popupLngLat, waypoints.length, addWaypointAtIndex, handleAddWaypoint]
+  );
 
   const handleAddIsoWaypoint = useCallback(() => {
     if (!popupLngLat) return;
@@ -1343,7 +1352,7 @@ export const MapComponent = () => {
 
         <BrandLogos />
 
-        <div className="absolute bottom-10 right-4 z-10 flex flex-col gap-2">
+        <div className="absolute right-[calc(1rem+var(--safe-right))] bottom-[calc(2.5rem+var(--safe-bottom))] z-10 flex flex-col gap-2">
           <HeightGraph
             data={heightgraphData}
             disabled={!directionsSuccessful}
@@ -1375,8 +1384,8 @@ export const MapComponent = () => {
 
       {!directionsPanelOpen && (
         <div
-          className={`absolute top-4 left-4 z-10 flex flex-col gap-2 ${
-            showInfoPopup ? 'md:left-[376px]' : ''
+          className={`absolute top-[calc(1rem+var(--safe-top))] left-[calc(1rem+var(--safe-left))] z-10 flex flex-col gap-2 ${
+            showInfoPopup ? 'md:left-[calc(376px+var(--safe-left))]' : ''
           }`}
           aria-label="Panel shortcuts"
         >
@@ -1409,9 +1418,11 @@ export const MapComponent = () => {
           isPlaceLoading={isPlaceLoading}
           savedLocation={selectedSavedLocationEntry}
           directionsPanelOpen={directionsPanelOpen}
-          onDirectionsFromHere={() => handleAddWaypoint(0)}
+          onDirectionsFromHere={(name) => handleAddWaypoint(0, name)}
           onAddViaPoint={handleAddViaPoint}
-          onDirectionsToHere={() => handleAddWaypoint(waypoints.length - 1)}
+          onDirectionsToHere={(name) =>
+            handleAddWaypoint(waypoints.length - 1, name)
+          }
           onCenterIsochronesHere={handleAddIsoWaypoint}
           onRemoveSavedLocation={() => {
             if (!selectedSavedLocationEntry) return;

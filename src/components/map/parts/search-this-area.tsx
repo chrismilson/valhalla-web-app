@@ -51,7 +51,7 @@ export function SearchThisArea() {
   if (!lastQuery || !movedFar) return null;
 
   return (
-    <div className="absolute left-1/2 bottom-16 z-10 -translate-x-1/2">
+    <div className="absolute left-1/2 bottom-[calc(4rem+var(--safe-bottom))] z-10 -translate-x-1/2">
       <Button
         variant="outline"
         className="bg-background/70 backdrop-blur-sm shadow-md opacity-80 hover:opacity-100"

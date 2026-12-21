@@ -99,7 +99,7 @@ export const SettingsPanel = () => {
     <Sheet open={settingsPanelOpen} modal={false}>
       <SheetContent
         side="right"
-        className="w-[350px] pb-6 sm:max-w-[unset] max-h-screen overflow-y-scroll"
+        className="w-[350px] max-h-screen overflow-y-scroll pt-[var(--safe-top)] pr-[var(--safe-right)] pb-[calc(1.5rem+var(--safe-bottom))] sm:max-w-[unset]"
       >
         <SheetHeader className="justify-between">
           <SheetTitle>Settings</SheetTitle>

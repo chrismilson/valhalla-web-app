@@ -107,7 +107,10 @@ describe('SearchThisArea', () => {
     const button = screen.getByTestId('search-this-area');
     expect(button).toBeInTheDocument();
     expect(button).toHaveTextContent('Search this area');
-    expect(button.closest('div')).toHaveClass('left-1/2', 'bottom-16');
+    expect(button.closest('div')).toHaveClass(
+      'left-1/2',
+      'bottom-[calc(4rem+var(--safe-bottom))]'
+    );
   });
 
   it('shows immediately when a new query was fired while the view was already far away', () => {

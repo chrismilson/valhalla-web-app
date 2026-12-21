@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { PlaceDetailsPanel } from './place-details-panel';
 
@@ -222,9 +222,9 @@ describe('PlaceDetailsPanel', () => {
       screen.getByRole('button', { name: 'Directions to here' })
     );
 
-    expect(onDirectionsFromHere).toHaveBeenCalledTimes(1);
-    expect(onAddViaPoint).toHaveBeenCalledTimes(1);
-    expect(onDirectionsToHere).toHaveBeenCalledTimes(1);
+    expect(onDirectionsFromHere).toHaveBeenCalledWith('Brandenburg Gate');
+    expect(onAddViaPoint).toHaveBeenCalledWith('Brandenburg Gate');
+    expect(onDirectionsToHere).toHaveBeenCalledWith('Brandenburg Gate');
   });
 
   it('should show the center-isochrones action above coordinates on the isochrones tab', async () => {
@@ -260,11 +260,50 @@ describe('PlaceDetailsPanel', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('should not label the directions actions with visible text', () => {
+  it('should expand when dragged up and collapse when dragged down', () => {
+    render(<PlaceDetailsPanel {...defaultProps} />);
+    const toggle = screen.getByTestId('toggle-place-details-button');
+
+    fireEvent.pointerDown(toggle, {
+      pointerId: 1,
+      pointerType: 'touch',
+      clientY: 600,
+    });
+    fireEvent.pointerMove(toggle, {
+      pointerId: 1,
+      pointerType: 'touch',
+      clientY: 520,
+    });
+    fireEvent.pointerUp(toggle, {
+      pointerId: 1,
+      pointerType: 'touch',
+      clientY: 520,
+    });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+    fireEvent.pointerDown(toggle, {
+      pointerId: 2,
+      pointerType: 'touch',
+      clientY: 400,
+    });
+    fireEvent.pointerMove(toggle, {
+      pointerId: 2,
+      pointerType: 'touch',
+      clientY: 480,
+    });
+    fireEvent.pointerUp(toggle, {
+      pointerId: 2,
+      pointerType: 'touch',
+      clientY: 480,
+    });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('should label the directions actions with visible from/via/to text', () => {
     render(<PlaceDetailsPanel {...defaultProps} />);
 
     const actions = screen.getByTestId('place-directions-actions');
-    expect(actions).toHaveTextContent('');
+    expect(actions).toHaveTextContent('Directions: from via to');
     expect(
       screen.getByRole('button', { name: 'Directions from here' })
     ).toBeInTheDocument();
